@@ -1,80 +1,127 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Self-host Karakeep: Docker Compose quick-start guide"
+description: "Set up Karakeep with Docker Compose, configure the required environment variables, and save your first bookmark in under ten minutes."
 ---
 
-## Get started in three steps
+Karakeep is a self-hostable bookmark-everything app that automatically tags and summarizes the content you save using AI. This guide walks you through running Karakeep locally with Docker Compose, from downloading the compose file to saving your first link.
 
-Get your documentation site running locally and make your first customization.
+<Steps>
+  <Step title="Create a directory and download the compose file">
+    Create a dedicated directory for your Karakeep installation, then download the official Docker Compose file into it.
 
-### Step 1: Set up your local environment
+    ```bash
+    mkdir karakeep-app && cd karakeep-app
+    wget https://raw.githubusercontent.com/karakeep-app/karakeep/main/docker/docker-compose.yml
+    ```
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    The compose file starts three services: the Karakeep web app, a headless Chrome instance for page crawling, and Meilisearch for full-text search.
 
-### Step 2: Deploy your changes
+    ```yaml docker-compose.yml
+    services:
+      web:
+        image: ghcr.io/karakeep-app/karakeep:${KARAKEEP_VERSION:-release}
+        restart: unless-stopped
+        volumes:
+          - data:/data
+        ports:
+          - 3000:3000
+        env_file:
+          - .env
+        environment:
+          MEILI_ADDR: http://meilisearch:7700
+          BROWSER_WEB_URL: http://chrome:9222
+          DATA_DIR: /data
+      chrome:
+        image: gcr.io/zenika-hub/alpine-chrome:124
+        restart: unless-stopped
+        command:
+          - --no-sandbox
+          - --disable-gpu
+          - --disable-dev-shm-usage
+          - --remote-debugging-address=0.0.0.0
+          - --remote-debugging-port=9222
+          - --hide-scrollbars
+      meilisearch:
+        image: getmeili/meilisearch:v1.41.0
+        restart: unless-stopped
+        env_file:
+          - .env
+        environment:
+          MEILI_NO_ANALYTICS: "true"
+        volumes:
+          - meilisearch:/meili_data
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    volumes:
+      meilisearch:
+      data:
+    ```
+  </Step>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+  <Step title="Configure environment variables">
+    Create a `.env` file in the same directory with the required variables. Replace the placeholder strings with actual random values.
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    <CodeGroup>
 
-### Step 3: Go live
+    ```bash .env
+    KARAKEEP_VERSION=release
+    NEXTAUTH_SECRET=super_random_string
+    MEILI_MASTER_KEY=another_random_string
+    NEXTAUTH_URL=http://localhost:3000
+    ```
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    ```bash Generate random secrets
+    openssl rand -base64 36
+    ```
+
+    </CodeGroup>
+
+    | Variable | Description |
+    | --- | --- |
+    | `KARAKEEP_VERSION` | Image tag to pull. Use `release` for the latest stable version, or pin to a specific version such as `0.10.0`. |
+    | `NEXTAUTH_SECRET` | Secret used to sign authentication tokens. Must be a strong random string. |
+    | `NEXTAUTH_URL` | Public URL of your Karakeep instance. Change this if you are not running locally. |
+    | `MEILI_MASTER_KEY` | Master key for Meilisearch. Must be a strong random string. |
+
+    <Note>
+      To enable AI-based automatic tagging and summarization, add your OpenAI API key to the `.env` file:
+
+      ```bash
+      OPENAI_API_KEY=<your-key>
+      ```
+
+      See [AI providers](/configuration/ai-providers) for instructions on using Ollama or other local models instead.
+    </Note>
+  </Step>
+
+  <Step title="Start Karakeep">
+    Start all services in the background.
+
+    ```bash
+    docker compose up -d
+    ```
+
+    Wait a few seconds for the services to initialize. You can follow the startup logs with `docker compose logs -f`.
+  </Step>
+
+  <Step title="Create your account">
+    Open `http://localhost:3000` in your browser. You will be greeted with the sign-in page. Click **Sign Up** to create the first account.
+
+    After signing in, you will land on the main bookmarks view where you can start saving content.
+  </Step>
+
+  <Step title="Install the browser extension or mobile app">
+    The fastest way to save content is from the browser extension or mobile app.
+
+    - **Chrome**: [Install from the Chrome Web Store](https://chromewebstore.google.com/detail/karakeep/kgcjekpmcjjogibpjebkhaanilehneje)
+    - **Firefox**: [Install from Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/karakeep/)
+    - **iOS**: [Download on the App Store](https://apps.apple.com/us/app/karakeep-app/id6479258022)
+    - **Android**: [Download on Google Play](https://play.google.com/store/apps/details?id=app.hoarder.hoardermobile)
+
+    Point the extension or app at `http://localhost:3000` and sign in with the account you just created.
+  </Step>
+</Steps>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
-<CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
-</CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+- [Full Docker installation guide](/installation/docker) — pinned versions, updating, and optional features
+- [Environment variables reference](/configuration/environment-variables) — all available configuration options

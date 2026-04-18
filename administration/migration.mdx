@@ -1,0 +1,152 @@
+---
+title: "Migrate or upgrade your self-hosted Karakeep server"
+description: "Move Karakeep data to a new server, migrate from the legacy Hoarder image, or upgrade from the old split-container setup to the unified container."
+---
+
+This page covers the three most common migration scenarios: moving an existing Karakeep instance to a new host, updating Docker image references after the Hoarder-to-Karakeep rebrand, and upgrading from the legacy multi-container deployment to the current single-container layout.
+
+<Tabs>
+  <Tab title="Server migration">
+    Karakeep provides an official CLI tool to copy all user data from one running server to another. This is the recommended approach when moving to a new host, since it preserves lists, tags, bookmarks, RSS feeds, AI prompts, webhooks, and rule engine rules.
+
+    ### What gets migrated
+
+    The CLI migrates data in this order:
+
+    - User settings
+    - Lists (hierarchy and settings preserved)
+    - RSS feeds
+    - AI prompts (custom prompts and enabled state)
+    - Webhooks (URL and events; tokens are **not** migrated — re-add them on the destination)
+    - Tags
+    - Rule engine rules (IDs remapped to destination equivalents)
+    - Bookmarks (links, text, and assets, including tag and list attachments)
+
+    Only images and PDFs are supported for asset bookmark migration. Asset bookmarks are migrated by downloading from the source and re-uploading to the destination.
+
+    ### Prerequisites
+
+    Install the Karakeep CLI on the machine running the migration:
+
+    ```bash
+    npm install -g @karakeep/cli
+    ```
+
+    Or use Docker without installing:
+
+    ```bash
+    docker run --rm ghcr.io/karakeep-app/karakeep-cli:release --help
+    ```
+
+    Collect the base URL and an API key for both the source and destination servers.
+
+    ### Run the migration
+
+    ```bash
+    karakeep \
+      --server-addr https://source.example.com \
+      --api-key <SOURCE_API_KEY> \
+      migrate \
+      --dest-server https://destination.example.com \
+      --dest-api-key <DEST_API_KEY>
+    ```
+
+    The command is long-running and shows live progress for each phase. You will be prompted for confirmation before any data is written; pass `--yes` to skip the prompt.
+
+    ### CLI options
+
+    | Option | Description |
+    | --- | --- |
+    | `--server-addr <url>` | Source server base URL |
+    | `--api-key <key>` | API key for the source server |
+    | `--dest-server <url>` | Destination server base URL |
+    | `--dest-api-key <key>` | API key for the destination server |
+    | `--batch-size <n>` | Page size for bookmark migration (default `50`, max `100`) |
+    | `-y`, `--yes` | Skip the confirmation prompt |
+
+    ### Caveats
+
+    - Webhook authentication tokens must be re-entered on the destination after migration.
+    - If the destination already has bookmarks, duplicate link bookmarks are de-duplicated. Tags and list membership are still applied to the existing bookmark.
+    - If the command exits early, you can re-run it safely. Existing tags and lists are reused. Link bookmarks are not duplicated. Notes, assets, rules, webhooks, and RSS feeds may be re-created, and you will need to clean up duplicates manually.
+    - Use a smaller `--batch-size` if either server is under heavy load.
+  </Tab>
+
+  <Tab title="Hoarder to Karakeep">
+    Karakeep was previously named Hoarder. After the rebrand, the Docker image moved to a new registry path. The old `hoarder-app/hoarder` image may not receive further updates, so update your `docker-compose.yml` to use the new image reference.
+
+    ### Update the Docker image reference
+
+    Apply the following change to your `docker-compose.yml`:
+
+    ```diff
+     services:
+       web:
+    -    image: ghcr.io/hoarder-app/hoarder:${HOARDER_VERSION:-release}
+    +    image: ghcr.io/karakeep-app/karakeep:${HOARDER_VERSION:-release}
+    ```
+
+    If you also want to rename the version variable from `HOARDER_VERSION` to `KARAKEEP_VERSION`, update the reference in both `docker-compose.yml` and your `.env` file.
+
+    Pull the new image and restart:
+
+    ```bash
+    docker compose pull
+    docker compose up -d
+    ```
+
+    ### Bare-metal (Debian/Ubuntu) migration
+
+    If you installed Hoarder using the official Debian/Ubuntu install script, run the migration option to update the installation in place:
+
+    ```bash
+    bash karakeep-linux.sh migrate
+    ```
+
+    No manual input is required. The script migrates the installation and then checks for available updates automatically.
+  </Tab>
+
+  <Tab title="Legacy container upgrade">
+    Before Karakeep 0.16, the app ran as three separate containers: `hoarder-web`, `hoarder-workers`, and `redis`. Version 0.16 merged the web and worker containers into a single container and removed the Redis dependency. If you are still running the old three-container setup, follow the steps below.
+
+    <Steps>
+      <Step title="Remove the Redis container">
+        Remove the `redis` service from your `docker-compose.yml` and delete its named volume if it had one.
+      </Step>
+      <Step title="Merge worker environment variables">
+        Any environment variables that were set only on the `workers` container (such as `BROWSER_WEB_URL` and `OPENAI_API_KEY`) must be moved to the `web` container (or to the shared `.env` file).
+      </Step>
+      <Step title="Delete the workers container definition">
+        Remove the entire `workers` service block from `docker-compose.yml`.
+      </Step>
+      <Step title="Update the web container image">
+        Change the image for the `web` service from the old split image to the unified Karakeep image:
+
+        ```diff
+         services:
+           web:
+        -    image: ghcr.io/hoarder-app/hoarder-web:${KARAKEEP_VERSION:-release}
+        +    image: ghcr.io/karakeep-app/karakeep:${KARAKEEP_VERSION:-release}
+             restart: unless-stopped
+             volumes:
+               - data:/data
+             env_file:
+               - .env
+             environment:
+        -      REDIS_HOST: redis
+               MEILI_ADDR: http://meilisearch:7700
+        +      BROWSER_WEB_URL: http://chrome:9222
+               DATA_DIR: /data
+        ```
+      </Step>
+      <Step title="Pull the new image and restart">
+        ```bash
+        docker compose pull
+        docker compose up -d
+        ```
+      </Step>
+    </Steps>
+
+    After the upgrade, the single `karakeep` container handles both web requests and background jobs. The `redis` volume is no longer needed and can be removed with `docker volume rm <volume_name>`.
+  </Tab>
+</Tabs>

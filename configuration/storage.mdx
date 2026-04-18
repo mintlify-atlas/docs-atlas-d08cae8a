@@ -1,0 +1,103 @@
+---
+title: "Configure local and S3-compatible asset storage options"
+description: "Store crawled assets and uploads on the local filesystem by default, or switch to S3-compatible object storage such as MinIO, AWS S3, or Cloudflare R2."
+---
+
+Karakeep stores assets — screenshots, archived pages, banner images, uploaded files, and PDF snapshots — in an asset store. By default this is a directory on the local filesystem. For multi-node deployments, larger installations, or when you want managed object storage, you can switch to any S3-compatible backend by setting `ASSET_STORE_S3_ENDPOINT`. The full variable reference is in [environment variables](/configuration/environment-variables).
+
+<Warning>
+  Switching storage backends after data has been saved requires a manual migration of all existing assets. There is no automated migration tool. Plan your storage choice before your first deployment or before accumulating significant data.
+</Warning>
+
+## Local filesystem (default)
+
+No configuration is required to use local storage. Karakeep stores assets inside your `DATA_DIR` directory under an `assets/` subdirectory.
+
+```bash .env
+# Only DATA_DIR is required for local storage
+DATA_DIR=/data
+```
+
+Assets are stored at `$DATA_DIR/assets` by default. To store assets at a separate path — for example, on a different volume — set `ASSETS_DIR`:
+
+```bash .env
+DATA_DIR=/data
+ASSETS_DIR=/mnt/assets
+```
+
+<Note>
+  When running in Docker, mount `DATA_DIR` (and `ASSETS_DIR` if set) as persistent volumes. Without a volume, all data is lost when the container is removed.
+</Note>
+
+## S3-compatible object storage
+
+Setting `ASSET_STORE_S3_ENDPOINT` automatically switches Karakeep to S3 storage. This is detected at startup — no other flag is needed to toggle between backends.
+
+Supported services include:
+- **AWS S3** — the original S3-compatible API
+- **MinIO** — self-hosted, open-source object storage
+- **Cloudflare R2** — S3-compatible, zero egress fees
+
+### Required variables
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `ASSET_STORE_S3_ENDPOINT` | **Yes** (to enable S3) | — | S3 endpoint URL. Setting this variable switches Karakeep to S3 storage. For AWS S3, omit this and the SDK resolves the endpoint from the region. For MinIO and other services, provide the full URL (e.g. `http://minio:9000`). |
+| `ASSET_STORE_S3_BUCKET` | **Yes** | — | Name of the S3 bucket where assets will be stored. The bucket must already exist. |
+| `ASSET_STORE_S3_ACCESS_KEY_ID` | **Yes** | — | Access key ID for authentication. |
+| `ASSET_STORE_S3_SECRET_ACCESS_KEY` | **Yes** | — | Secret access key for authentication. |
+
+### Optional variables
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `ASSET_STORE_S3_REGION` | No | — | S3 region (e.g. `us-east-1`). Required for AWS S3; may be omitted for MinIO and R2. |
+| `ASSET_STORE_S3_FORCE_PATH_STYLE` | No | `false` | Force path-style URLs (`endpoint/bucket/key`). Required for MinIO and most self-hosted S3-compatible services. AWS S3 uses virtual-hosted-style URLs by default and does not need this. |
+
+### AWS S3
+
+```bash .env
+# For AWS S3, omit ASSET_STORE_S3_ENDPOINT — the SDK resolves it from the region
+ASSET_STORE_S3_REGION=us-east-1
+ASSET_STORE_S3_BUCKET=my-karakeep-assets
+ASSET_STORE_S3_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
+ASSET_STORE_S3_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+```
+
+### MinIO
+
+```bash .env
+ASSET_STORE_S3_ENDPOINT=http://minio:9000
+ASSET_STORE_S3_BUCKET=karakeep
+ASSET_STORE_S3_ACCESS_KEY_ID=minioadmin
+ASSET_STORE_S3_SECRET_ACCESS_KEY=minioadmin
+ASSET_STORE_S3_FORCE_PATH_STYLE=true
+```
+
+<Note>
+  `ASSET_STORE_S3_FORCE_PATH_STYLE=true` is required for MinIO. MinIO does not support virtual-hosted-style URLs unless it is configured with a custom domain, which is an advanced setup not covered here.
+</Note>
+
+### Cloudflare R2
+
+Cloudflare R2 exposes an S3-compatible API. Find your account ID in the Cloudflare dashboard.
+
+```bash .env
+ASSET_STORE_S3_ENDPOINT=https://{account-id}.r2.cloudflarestorage.com
+ASSET_STORE_S3_BUCKET=karakeep-assets
+ASSET_STORE_S3_ACCESS_KEY_ID=YOUR_R2_ACCESS_KEY_ID
+ASSET_STORE_S3_SECRET_ACCESS_KEY=YOUR_R2_SECRET_ACCESS_KEY
+# Region is not required for R2 but some clients need a placeholder value:
+ASSET_STORE_S3_REGION=auto
+```
+
+### Bucket permissions
+
+The credentials you provide must have the following permissions on the configured bucket:
+
+- `s3:GetObject`
+- `s3:PutObject`
+- `s3:DeleteObject`
+- `s3:ListBucket`
+
+Create a dedicated IAM user or service account with only these permissions rather than using your root credentials.

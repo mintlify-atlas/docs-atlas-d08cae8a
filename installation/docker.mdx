@@ -1,0 +1,160 @@
+---
+title: "Deploy Karakeep with Docker Compose on any machine"
+description: "Run Karakeep on any machine with Docker using the official Compose file, covering complete setup, configuration options, and how to update."
+---
+
+Docker Compose is the recommended way to self-host Karakeep. The official compose file wires together the Karakeep web app, a headless Chrome browser for page crawling, and Meilisearch for full-text search. This guide covers the complete installation from start to finish.
+
+## Requirements
+
+- [Docker](https://docs.docker.com/get-docker/) 20.10 or later
+- [Docker Compose](https://docs.docker.com/compose/install/) v2 or later
+
+## Installation
+
+<Steps>
+  <Step title="Create a directory">
+    Create a dedicated directory to hold your compose file and environment variables.
+
+    ```bash
+    mkdir karakeep-app
+    cd karakeep-app
+    ```
+  </Step>
+
+  <Step title="Download the compose file">
+    Download the official `docker-compose.yml` directly into your new directory.
+
+    ```bash
+    wget https://raw.githubusercontent.com/karakeep-app/karakeep/main/docker/docker-compose.yml
+    ```
+
+    The file defines three services:
+
+    ```yaml docker-compose.yml
+    services:
+      web:
+        image: ghcr.io/karakeep-app/karakeep:${KARAKEEP_VERSION:-release}
+        restart: unless-stopped
+        volumes:
+          # By default, the data is stored in a docker volume called "data".
+          # If you want to mount a custom directory, change the volume mapping to:
+          # - /path/to/your/directory:/data
+          - data:/data
+        ports:
+          - 3000:3000
+        env_file:
+          - .env
+        environment:
+          MEILI_ADDR: http://meilisearch:7700
+          BROWSER_WEB_URL: http://chrome:9222
+          # OPENAI_API_KEY: ...
+
+          # You almost never want to change the value of the DATA_DIR variable.
+          # If you want to mount a custom directory, change the volume mapping above instead.
+          DATA_DIR: /data # DON'T CHANGE THIS
+      chrome:
+        image: gcr.io/zenika-hub/alpine-chrome:124
+        restart: unless-stopped
+        command:
+          - --no-sandbox
+          - --disable-gpu
+          - --disable-dev-shm-usage
+          - --remote-debugging-address=0.0.0.0
+          - --remote-debugging-port=9222
+          - --hide-scrollbars
+      meilisearch:
+        image: getmeili/meilisearch:v1.41.0
+        restart: unless-stopped
+        env_file:
+          - .env
+        environment:
+          MEILI_NO_ANALYTICS: "true"
+        volumes:
+          - meilisearch:/meili_data
+
+    volumes:
+      meilisearch:
+      data:
+    ```
+  </Step>
+
+  <Step title="Configure environment variables">
+    Create a `.env` file in the same directory. At minimum you need the following four variables:
+
+    ```bash .env
+    KARAKEEP_VERSION=release
+    NEXTAUTH_SECRET=super_random_string
+    MEILI_MASTER_KEY=another_random_string
+    NEXTAUTH_URL=http://localhost:3000
+    ```
+
+    Use `openssl rand -base64 36` to generate secure random values for `NEXTAUTH_SECRET` and `MEILI_MASTER_KEY`. Change `NEXTAUTH_URL` to the public URL of your server if you are not running locally.
+
+    | Variable | Required | Description |
+    | --- | --- | --- |
+    | `KARAKEEP_VERSION` | Yes | Docker image tag. `release` tracks the latest stable build. Pin to a version such as `0.10.0` to control upgrades. |
+    | `NEXTAUTH_SECRET` | Yes | Secret used to sign authentication tokens. Use a strong random string. |
+    | `NEXTAUTH_URL` | Yes | Publicly accessible URL of your Karakeep instance. |
+    | `MEILI_MASTER_KEY` | Yes | Master key that secures Meilisearch. Use a strong random string. |
+
+    <Note>
+      Every time you change the `.env` file you need to re-run `docker compose up -d` to apply the changes.
+    </Note>
+  </Step>
+
+  <Step title="Configure OpenAI (optional)">
+    To enable AI-based automatic tagging and summarization, add an OpenAI API key to your `.env` file.
+
+    ```bash .env
+    OPENAI_API_KEY=<your-key>
+    ```
+
+    This step is optional but highly recommended. See [AI providers](/configuration/ai-providers) for instructions on using Ollama or other local model providers instead of OpenAI.
+  </Step>
+
+  <Step title="Start the services">
+    Start all services in the background.
+
+    ```bash
+    docker compose up -d
+    ```
+
+    Visit `http://localhost:3000`. You will be greeted with the sign-in page. Click **Sign Up** to create the first account.
+  </Step>
+
+  <Step title="Enable optional features">
+    Check the [environment variables reference](/configuration/environment-variables) to enable additional features.
+
+    <Note>
+      Optional features include full-page archival (saves a local copy of each page to protect against link rot), full-page screenshots, OCR languages for image text extraction, and video archiving via yt-dlp. None of these require changes to the compose file — they are enabled through environment variables.
+    </Note>
+  </Step>
+</Steps>
+
+## Updating
+
+How you update depends on which value you set for `KARAKEEP_VERSION`.
+
+**Pinned version** (e.g. `KARAKEEP_VERSION=0.10.0`): Update the version number in your `.env` file, then run:
+
+```bash
+docker compose up -d
+```
+
+Docker will pull the new image automatically.
+
+**Floating release tag** (`KARAKEEP_VERSION=release`): Force Docker to check for an updated image:
+
+```bash
+docker compose up --pull always -d
+```
+
+<Note>
+  If you need to upgrade or migrate the Meilisearch version, refer to the troubleshooting guide. Meilisearch data is not automatically migrated between major versions.
+</Note>
+
+## Related
+
+- [Environment variables reference](/configuration/environment-variables) — full list of configuration options
+- [Quickstart](/quickstart) — condensed five-step setup guide

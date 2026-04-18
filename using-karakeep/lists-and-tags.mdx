@@ -1,0 +1,91 @@
+---
+title: "Organize your bookmarks with lists, tags, and smart views"
+description: "Use manual lists, auto-updating smart lists, and AI-generated or manual tags to build a flexible organizational system for your bookmarks."
+---
+
+Karakeep gives you two complementary tools for organizing bookmarks: **lists** for curated or query-driven collections, and **tags** for lightweight, cross-cutting labels. Every bookmark can belong to multiple lists and carry multiple tags simultaneously, so you never have to choose a single folder or duplicate saves.
+
+## Manual lists
+
+Manual lists are curated sets you populate by hand. They work well for projects, reading queues, or hand-picked collections you want to share.
+
+### Visibility
+
+- **Private** lists are visible only to you.
+- **Public** lists generate a read-only shareable link anyone can browse without signing in.
+
+### Collaboration
+
+Invite other Karakeep users to a list by email and assign them a role:
+
+- **Viewers** can browse the list but cannot add or remove bookmarks.
+- **Editors** can add their own bookmarks to the list and remove items they added.
+
+Personal states — whether a bookmark is favorited or archived — are always scoped to the individual user, even inside a shared list. Your favorites remain yours regardless of who else is in the list.
+
+### Creating a list
+
+Open the sidebar, click **New List**, enter a name, and set the visibility. You can change the name, visibility, and collaborators at any time from the list settings.
+
+## Smart lists
+
+Smart lists are auto-updating lists powered by a saved search query. Every time you open a smart list, Karakeep re-runs the query and shows the current matching bookmarks — no manual curation required.
+
+<Tip>
+  Smart lists are the most powerful way to build dynamic views that stay up to date automatically. Use them for any collection where the membership should change as your library grows.
+</Tip>
+
+### How smart lists work
+
+When you create a smart list, you provide a query using the same syntax as the search bar. Karakeep evaluates that query live each time the list is opened. Any bookmark that matches the query appears in the list; any that stops matching falls out automatically.
+
+### Example smart list queries
+
+```plaintext
+# All AI-related bookmarks that aren't archived
+#ai -is:archived
+
+# YouTube links saved in the last week
+url:youtube.com age:<1w
+
+# Everything imported from the selfhosted Reddit RSS feed
+feed:selfhosted
+
+# Links you haven't tagged or organized yet
+-is:tagged -is:inlist is:link
+
+# Favorited bookmarks from 2024
+is:fav after:2024-01-01 before:2024-12-31
+```
+
+For a full reference of query syntax, see [Search your bookmarks with query language](/using-karakeep/search).
+
+## Tags
+
+Tags are lightweight labels you can attach to any bookmark. Unlike lists, tags are meant for broad, overlapping categories rather than curated collections.
+
+### AI-generated tags
+
+When an AI provider is configured, Karakeep automatically suggests tags based on the content of each bookmark after crawling. AI tags can be a bit broad or noisy, but they make discovery easier — especially for bookmarks you saved quickly and didn't manually categorize.
+
+### Manual tags
+
+You can add or remove tags on any bookmark at any time from the bookmark detail view. Use tags to capture:
+
+- **Topics** — `ai`, `design`, `security`
+- **Sources** — `twitter`, `hackernews`, `newsletter`
+- **People** — author names or contributors
+- **Workflow states** — `to-read`, `in-progress`, `reference`
+
+### Tags vs. lists
+
+Tags and lists serve different purposes and work best together:
+
+| | Tags | Lists |
+|---|---|---|
+| Best for | Broad discovery and cross-cutting topics | Hand-picked collections and projects |
+| Maintained by | You or AI automatically | You (manual) or a query (smart) |
+| Collaborative | No | Yes (viewers and editors) |
+| Public sharing | No | Yes (public lists) |
+
+Use tags for broad discovery; reach for a manual list when you want a clean, hand-picked setup.

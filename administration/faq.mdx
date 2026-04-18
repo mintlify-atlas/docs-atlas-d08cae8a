@@ -1,0 +1,85 @@
+---
+title: "Frequently asked questions about self-hosting Karakeep"
+description: "Answers to the most common questions about Karakeep, including AI requirements, database details, backups, multi-user support, and mobile apps."
+---
+
+This page collects the questions most frequently asked by Karakeep users and administrators. If you do not find an answer here, check the [troubleshooting guide](/administration/troubleshooting) or open a discussion on [GitHub](https://github.com/karakeep-app/karakeep).
+
+<AccordionGroup>
+  <Accordion title="Is there a demo I can try?">
+    Yes. A live demo is available at [try.karakeep.app](https://try.karakeep.app). You can use it to explore the interface before setting up your own instance.
+  </Accordion>
+
+  <Accordion title="Is there a hosted cloud version?">
+    Yes. A managed cloud version of Karakeep is available at [cloud.karakeep.app](https://cloud.karakeep.app). You can use the cloud version if you do not want to manage your own server.
+  </Accordion>
+
+  <Accordion title="Can I use Karakeep without OpenAI or any AI provider?">
+    Yes. AI is entirely optional. If neither `OPENAI_API_KEY` nor `OLLAMA_BASE_URL` is configured, Karakeep runs normally — bookmarks are saved and crawled, but automatic tag suggestions are skipped. You can still create and apply tags manually.
+  </Accordion>
+
+  <Accordion title="How much does AI tagging cost with OpenAI?">
+    Costs are low. Karakeep uses the `gpt-4.1-mini` model for text tagging and `gpt-4o-mini` (low-resolution mode) for image tagging.
+
+    - **Text tagging** — you can tag approximately 3,000 or more bookmarks for under $1.
+    - **Image tagging** — you can run inference on 1,000 or more images for under $1.
+
+    OpenAI requires a pre-charged account balance before API calls succeed. Add credits at [platform.openai.com](https://platform.openai.com) before enabling tagging.
+  </Accordion>
+
+  <Accordion title="What database does Karakeep use?">
+    Karakeep uses [SQLite](https://www.sqlite.org/) via the [Drizzle ORM](https://orm.drizzle.team/). The database is stored as a single file (`db.db`) inside your `DATA_DIR`. No external database server is required.
+  </Accordion>
+
+  <Accordion title="How do I back up my data?">
+    All persistent data — the SQLite database, uploaded assets, and crawled content — lives under the directory set by `DATA_DIR` (default: `/data` inside the container, mapped to a volume or host path in your `docker-compose.yml`).
+
+    To back up, copy the entire `DATA_DIR` to a safe location while the containers are stopped, or use a tool that supports live SQLite backups.
+
+    ```bash
+    # Stop the stack first for a clean backup
+    docker compose down
+    cp -r /path/to/data /path/to/backup
+    docker compose up -d
+    ```
+  </Accordion>
+
+  <Accordion title="What is Meilisearch used for?">
+    [Meilisearch](https://www.meilisearch.com/) provides full-text search across your bookmarks. When `MEILI_ADDR` is configured and the Meilisearch container is running, Karakeep indexes bookmark content and exposes it through the search interface. Without Meilisearch, search functionality is unavailable.
+
+    Karakeep pins a specific Meilisearch version (`1.41.0`). Do not upgrade Meilisearch independently without following the [reindex procedure](/administration/troubleshooting).
+  </Accordion>
+
+  <Accordion title="Can multiple users share one Karakeep instance?">
+    Yes. Karakeep supports multiple user accounts on a single instance. Each user has their own bookmarks, lists, tags, and settings. The first user to sign up is automatically granted administrator privileges.
+
+    Administrators can:
+    - Create new user accounts (even when public signups are disabled)
+    - Promote other users to administrator
+    - Reset user passwords from **Admin Settings > Users List**
+  </Accordion>
+
+  <Accordion title="Does Karakeep have mobile apps?">
+    Yes. Official apps are available for both iOS and Android. You can find them through the [integrations documentation](/integrations/mobile-apps) or by searching for "Karakeep" in the App Store and Google Play.
+  </Accordion>
+
+  <Accordion title="How do I add a new user when signups are disabled?">
+    Administrators can create accounts at any time regardless of the signup setting:
+
+    1. Go to **Admin Settings**.
+    2. Open the **Users List** tab.
+    3. Click **Create User**.
+    4. Enter the user's details and click **Create**.
+
+    The new user can log in immediately with the credentials you provided.
+  </Accordion>
+
+  <Accordion title="How do I grant administrator privileges to another user?">
+    1. Go to **Admin Settings > Users List**.
+    2. Find the user in the list.
+    3. In the **Actions** column, click the role-change button and select **Admin**.
+    4. Click **Change**.
+
+    The user must log out and log back in for the new role to take effect.
+  </Accordion>
+</AccordionGroup>

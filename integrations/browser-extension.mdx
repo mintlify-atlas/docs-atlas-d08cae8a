@@ -1,0 +1,109 @@
+---
+title: "Save bookmarks fast with the Karakeep browser extension"
+description: "Install the Karakeep Chrome or Firefox extension to save any page to your library in one click, with optional full-page archiving via SingleFile."
+---
+
+Karakeep offers official browser extensions for Chrome and Firefox, letting you bookmark any page you are viewing without leaving the browser. Once connected to your self-hosted instance, a single click sends the current URL — along with its title, description, and a screenshot — straight to your library.
+
+## Install the extension
+
+<CardGroup cols={2}>
+  <Card title="Chrome extension" icon="chrome" href="https://chromewebstore.google.com/detail/karakeep/kgcjekpmcjjogibpjebkhaanilehneje">
+    Install from the Chrome Web Store for Chrome, Edge, Brave, and other Chromium-based browsers.
+  </Card>
+  <Card title="Firefox addon" icon="firefox-browser" href="https://addons.mozilla.org/en-US/firefox/addon/karakeep/">
+    Install from the Firefox Add-ons site for Firefox on desktop and Android.
+  </Card>
+</CardGroup>
+
+## Connect to your Karakeep server
+
+After installing the extension you need to point it at your Karakeep instance and provide an API key.
+
+<Steps>
+  <Step title="Open your Karakeep settings">
+    Log in to your Karakeep instance, open **Settings**, and navigate to **API Keys**. Create a new key and copy it.
+  </Step>
+  <Step title="Open the extension options">
+    Click the Karakeep icon in your browser toolbar, then open the extension's **Settings** or **Options** page.
+  </Step>
+  <Step title="Enter your server address">
+    Paste the full URL of your Karakeep instance (for example, `https://karakeep.example.com`) into the **Server address** field.
+  </Step>
+  <Step title="Enter your API key">
+    Paste the API key you copied in step 1 into the **API key** field, then save.
+  </Step>
+  <Step title="Save a bookmark">
+    Navigate to any page and click the Karakeep extension icon. The page is added to your library immediately.
+  </Step>
+</Steps>
+
+<Note>
+  An API key is required to authenticate the extension with your server. You can create and manage keys under **Settings → API Keys** in the Karakeep web app.
+</Note>
+
+## Community extensions
+
+A community-maintained Safari extension is also available for macOS and iOS:
+
+- **Safari extension**: [Karakeeper Bookmarker on the App Store](https://apps.apple.com/us/app/karakeeper-bookmarker/id6746722790)
+
+## Full-page archiving with SingleFile
+
+The [SingleFile browser extension](https://github.com/gildas-lormeau/SingleFile) captures a complete, self-contained copy of a page — useful for sites with cookie banners, login walls, or content that resists normal crawling. Karakeep can receive uploads from SingleFile directly.
+
+<Steps>
+  <Step title="Install SingleFile">
+    Install the SingleFile extension from its [GitHub releases page](https://github.com/gildas-lormeau/SingleFile) or your browser's extension store.
+  </Step>
+  <Step title="Open SingleFile settings">
+    Click the SingleFile icon and go to **Options → Destinations**.
+  </Step>
+  <Step title="Select the REST API destination">
+    Choose **Upload to a REST Form API**.
+  </Step>
+  <Step title="Set the upload URL">
+    Enter the following URL, replacing `YOUR_SERVER_ADDRESS` with your Karakeep instance URL:
+
+    ```text
+    https://YOUR_SERVER_ADDRESS/api/v1/bookmarks/singlefile
+    ```
+
+    To control what happens when a bookmark for the same URL already exists, append an `ifexists` parameter:
+
+    ```text
+    https://YOUR_SERVER_ADDRESS/api/v1/bookmarks/singlefile?ifexists=overwrite
+    ```
+
+    | Mode | Behaviour |
+    | --- | --- |
+    | `skip` (default) | Skip if the URL already exists |
+    | `overwrite` | Replace the existing archive |
+    | `overwrite-recrawl` | Replace the archive and queue a recrawl |
+    | `append` | Add a new archive version alongside the existing one |
+    | `append-recrawl` | Add a new archive version and queue a recrawl |
+  </Step>
+  <Step title="Set the authorization token">
+    In the **Authorization token** field, paste an API key from **Settings → API Keys** in Karakeep.
+  </Step>
+  <Step title="Set the field names">
+    Set **Data field name** to `file` and **URL field name** to `url`.
+  </Step>
+  <Step title="Archive a page">
+    Navigate to any page and click the SingleFile icon. After the upload completes (which may take 30 seconds or more for large pages), the bookmark appears in your Karakeep library.
+  </Step>
+</Steps>
+
+<Info>
+  Screenshots are not currently captured for SingleFile uploads. This is planned for a future release.
+</Info>
+
+### Recommended SingleFile settings
+
+For better archive quality and smaller file sizes, enable these options in the SingleFile extension settings:
+
+- **Stylesheets → Compress CSS content**: on
+- **Stylesheets → Group duplicate stylesheets together**: on
+- **HTML content → Remove frames**: on
+
+You may also want to raise the `MAX_ASSET_SIZE_MB` environment variable in your Karakeep deployment to accommodate large page archives (for example, `100`).

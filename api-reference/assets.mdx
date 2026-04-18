@@ -1,0 +1,99 @@
+---
+title: "Assets API — upload, retrieve, and manage binary files"
+description: "Upload and retrieve binary files associated with bookmarks. Supported types include images, PDFs, screenshots, and videos up to the configured size limit."
+---
+
+Assets are binary files — images, PDFs, screenshots, videos, and more — that are associated with bookmarks. You upload an asset first, then attach it to a bookmark using the [Bookmarks API](/api-reference/bookmarks). The server imposes a file size limit configured via `MAX_ASSET_SIZE_MB`, which defaults to 50 MB. All asset endpoints require a Bearer token in the `Authorization` header.
+
+---
+
+## POST /assets
+
+Upload a new binary file as an asset. Use `multipart/form-data` encoding. After uploading, use the returned `assetId` to attach the asset to a bookmark.
+
+<ParamField body="file" type="file" required>
+  The binary file to upload. Sent as a `multipart/form-data` field.
+</ParamField>
+
+<Warning>
+  Files larger than `MAX_ASSET_SIZE_MB` (default 50 MB) are rejected. Contact your server administrator to change this limit.
+</Warning>
+
+**Response — 200**
+
+<ResponseField name="assetId" type="string">
+  The unique identifier assigned to the uploaded asset. Use this to attach the asset to a bookmark.
+</ResponseField>
+
+<ResponseField name="contentType" type="string">
+  The detected MIME type of the uploaded file (e.g. `image/png`, `application/pdf`).
+</ResponseField>
+
+<ResponseField name="size" type="number">
+  The file size in bytes.
+</ResponseField>
+
+<ResponseField name="fileName" type="string">
+  The original file name of the uploaded file.
+</ResponseField>
+
+```bash
+curl -X POST https://try.karakeep.app/api/v1/assets \
+  -H "Authorization: Bearer <your-api-key>" \
+  -F "file=@/path/to/document.pdf"
+```
+
+After uploading, attach the asset to a bookmark:
+
+```bash
+curl -X POST \
+  https://try.karakeep.app/api/v1/bookmarks/ieidlxygmwj87oxz5hxttoc8/assets \
+  -H "Authorization: Bearer <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"id": "<assetId>", "assetType": "userUploaded"}'
+```
+
+---
+
+## GET /assets/{assetId}
+
+Download an asset's binary content. The `Content-Type` response header reflects the asset's MIME type.
+
+<ParamField path="assetId" type="string" required>
+  The unique identifier of the asset.
+</ParamField>
+
+**Response — 200**
+
+The raw binary content of the asset. The `Content-Type` header is set to the asset's MIME type (e.g. `image/png`, `application/pdf`).
+
+```bash
+curl https://try.karakeep.app/api/v1/assets/ieidlxygmwj87oxz5hxttoc8 \
+  -H "Authorization: Bearer <your-api-key>" \
+  --output downloaded-file.pdf
+```
+
+---
+
+## Asset types
+
+Assets are classified by their role within a bookmark. The following `assetType` values are recognized:
+
+| Type | Description |
+|---|---|
+| `linkHtmlContent` | Cached HTML content of a crawled link |
+| `screenshot` | Screenshot of a crawled page |
+| `pdf` | PDF rendition of a crawled page |
+| `assetScreenshot` | Screenshot of an uploaded asset |
+| `bannerImage` | Open Graph or hero image for a link |
+| `fullPageArchive` | Full-page archive of a crawled page |
+| `video` | Video file associated with a link |
+| `bookmarkAsset` | Primary asset of an asset-type bookmark |
+| `precrawledArchive` | Pre-crawled archive uploaded by the user |
+| `userUploaded` | Manually uploaded file |
+| `avatar` | User avatar image |
+| `unknown` | Unclassified asset |
+
+<Note>
+  When creating an asset bookmark via `POST /bookmarks`, the `assetType` field accepts only `image` or `pdf`. The richer set of types above applies when attaching an already-uploaded asset via `POST /bookmarks/{bookmarkId}/assets`.
+</Note>

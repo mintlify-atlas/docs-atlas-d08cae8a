@@ -1,0 +1,145 @@
+---
+title: "Automate bookmark management with the Karakeep CLI"
+description: "Use the @karakeep/cli npm package to create, update, and delete bookmarks, lists, and tags from the terminal or in automation scripts."
+---
+
+The Karakeep CLI gives you full access to your bookmark library from the command line. You can create, read, update, and delete bookmarks; manage lists and tags; and script bulk imports or exports — all without opening a browser.
+
+## Installation
+
+<CodeGroup>
+
+```bash npm
+npm install -g @karakeep/cli
+```
+
+```bash Docker
+docker run --rm ghcr.io/karakeep-app/karakeep-cli:release --help
+```
+
+</CodeGroup>
+
+After a global npm install, the `karakeep` binary is available in your `PATH`. With Docker, replace `karakeep` in any command below with the full `docker run --rm ghcr.io/karakeep-app/karakeep-cli:release` prefix.
+
+## Obtaining an API key
+
+Before running any command, generate an API key in the Karakeep web app under **Settings → API Keys**. You can supply the key and server address as flags or as environment variables.
+
+You can verify your credentials immediately with the `whoami` command:
+
+```bash
+karakeep --api-key <key> --server-addr <addr> whoami
+```
+
+For example:
+
+```bash
+karakeep --api-key mysupersecretkey --server-addr https://try.karakeep.app whoami
+```
+
+```json
+{
+  id: 'j29gnbzxxd01q74j2lu88tnb',
+  name: 'Test User',
+  email: 'test@gmail.com'
+}
+```
+
+## Environment variables
+
+Instead of passing flags on every command, export these variables in your shell profile:
+
+| Variable | Description |
+| --- | --- |
+| `KARAKEEP_API_KEY` | Your Karakeep API key |
+| `KARAKEEP_SERVER_ADDR` | Full URL of your Karakeep instance |
+
+```bash
+export KARAKEEP_API_KEY=mysupersecretkey
+export KARAKEEP_SERVER_ADDR=https://karakeep.example.com
+```
+
+Once set, you can omit the `--api-key` and `--server-addr` flags from all commands.
+
+## Command reference
+
+### Top-level options
+
+```text
+Usage: karakeep [options] [command]
+
+A CLI interface to interact with the karakeep api
+
+Options:
+  --api-key <key>       the API key to interact with the API (env: KARAKEEP_API_KEY)
+  --server-addr <addr>  the address of the server to connect to (env: KARAKEEP_SERVER_ADDR)
+  -V, --version         output the version number
+  -h, --help            display help for command
+
+Commands:
+  bookmarks             manipulating bookmarks
+  lists                 manipulating lists
+  tags                  manipulating tags
+  whoami                returns info about the owner of this API key
+  help [command]        display help for command
+```
+
+### bookmarks
+
+```text
+Usage: karakeep bookmarks [options] [command]
+
+Manipulating bookmarks
+
+Options:
+  -h, --help             display help for command
+
+Commands:
+  add [options]          creates a new bookmark
+  get <id>               fetch information about a bookmark
+  update [options] <id>  updates bookmark
+  list [options]         list all bookmarks
+  delete <id>            delete a bookmark
+  help [command]         display help for command
+```
+
+### lists
+
+```text
+Usage: karakeep lists [options] [command]
+
+Manipulating lists
+
+Options:
+  -h, --help                 display help for command
+
+Commands:
+  list                       lists all lists
+  delete <id>                deletes a list
+  add-bookmark [options]     add a bookmark to list
+  remove-bookmark [options]  remove a bookmark from list
+  help [command]             display help for command
+```
+
+### tags
+
+```text
+Usage: karakeep tags [options] [command]
+
+Manipulating tags
+
+Options:
+  -h, --help    display help for command
+```
+
+### whoami
+
+```text
+Usage: karakeep whoami
+
+Returns info about the owner of this API key
+```
+
+## Other clients
+
+A community-maintained, unofficial Python package called [karakeep-python-api](https://github.com/thiswillbeyourgithub/karakeep_python_api) provides CLI access from Python scripts. It is not officially supported by the Karakeep project.

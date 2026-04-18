@@ -1,0 +1,79 @@
+---
+title: "Karakeep: self-hosted bookmark-everything app"
+description: "Karakeep lets you bookmark links, notes, images, and PDFs with AI-powered automatic tagging, full-text search, and multi-platform access."
+---
+
+Karakeep is an open-source, self-hostable bookmark manager built for people who save everything. Drop in a URL, paste a note, or upload an image — Karakeep fetches metadata, runs AI tagging automatically, archives the content, and makes it fully searchable across all your devices.
+
+<CardGroup cols={2}>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Deploy Karakeep with Docker and start bookmarking in minutes
+  </Card>
+  <Card title="Installation options" icon="server" href="/installation/docker">
+    Docker, Kubernetes, bare-metal, and cloud hosting guides
+  </Card>
+  <Card title="Configuration" icon="sliders" href="/configuration/environment-variables">
+    Configure AI tagging, storage, authentication, and more
+  </Card>
+  <Card title="API Reference" icon="code" href="/api-reference/overview">
+    Automate Karakeep with the full REST API
+  </Card>
+</CardGroup>
+
+## What you can save
+
+Karakeep handles three types of bookmarks:
+
+- **Links** — Save any URL. Karakeep fetches the title, description, preview image, and archives the full page to protect against link rot.
+- **Notes** — Quick text snippets, ideas, quotes, or reminders you want to keep searchable.
+- **Media** — Images and PDFs you upload. Karakeep runs OCR to extract text and make them searchable.
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="AI tagging" icon="sparkles" href="/configuration/ai-providers">
+    Automatic tags and summaries using OpenAI or local Ollama models
+  </Card>
+  <Card title="Full-text search" icon="magnifying-glass" href="/using-karakeep/search">
+    Search across all content with a powerful query language
+  </Card>
+  <Card title="Lists & collaboration" icon="list" href="/using-karakeep/lists-and-tags">
+    Organize bookmarks into manual or smart lists, share with teammates
+  </Card>
+  <Card title="Browser extensions" icon="puzzle-piece" href="/integrations/browser-extension">
+    One-click saving from Chrome and Firefox
+  </Card>
+  <Card title="Mobile apps" icon="mobile" href="/integrations/mobile-apps">
+    iOS and Android apps for saving on the go
+  </Card>
+  <Card title="RSS feeds" icon="rss" href="/integrations/rss-feeds">
+    Auto-import bookmarks from RSS subscriptions
+  </Card>
+  <Card title="Rule engine" icon="bolt" href="/using-karakeep/automation">
+    Automate tagging, routing, and archiving with if-this-then-that rules
+  </Card>
+  <Card title="REST API & CLI" icon="terminal" href="/integrations/cli">
+    Script and automate with the API, CLI, and MCP server
+  </Card>
+</CardGroup>
+
+## Get started
+
+<Steps>
+  <Step title="Deploy with Docker">
+    The fastest way to run Karakeep is with Docker Compose. See the [Docker installation guide](/installation/docker) for a ready-to-use compose file.
+  </Step>
+  <Step title="Configure your instance">
+    Set your `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, and optionally an OpenAI API key for automatic tagging. Full reference in [environment variables](/configuration/environment-variables).
+  </Step>
+  <Step title="Install a browser extension">
+    Add the [Chrome](https://chromewebstore.google.com/detail/karakeep/kgcjekpmcjjogibpjebkhaanilehneje) or [Firefox](https://addons.mozilla.org/en-US/firefox/addon/karakeep/) extension for one-click bookmarking from any page.
+  </Step>
+  <Step title="Start saving">
+    Open Karakeep at `http://localhost:3000`, create your account, and start bookmarking links, notes, and files.
+  </Step>
+</Steps>
+
+<Note>
+  Karakeep is under active development. Try the live demo at [try.karakeep.app](https://try.karakeep.app) with `demo@karakeep.app` / `demodemo` before deploying.
+</Note>

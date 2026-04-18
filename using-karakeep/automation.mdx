@@ -1,0 +1,119 @@
+---
+title: "Automate Karakeep workflows with rules and webhooks"
+description: "Use the rule engine to auto-tag and route bookmarks, subscribe to webhook events, and build end-to-end workflows with the Karakeep REST API."
+---
+
+Karakeep exposes three automation surfaces: a built-in rule engine for reactive bookmark processing, webhooks for pushing events to external systems, and a full REST API for scripting anything the UI can do. Used together, they let you build hands-free workflows that keep your library organized without manual effort.
+
+## Rule engine
+
+The rule engine lets you define if-this-then-that style rules that run automatically whenever a matching event occurs on a bookmark.
+
+### How rules work
+
+Each rule has three parts:
+
+- **Event** — the trigger that causes the rule to run.
+- **Condition** — an optional filter that must be true for the actions to execute.
+- **Actions** — one or more operations to perform on the bookmark.
+
+### Supported events
+
+| Event | Description |
+|---|---|
+| `bookmarkAdded` | A new bookmark is saved |
+| `tagAdded` | A specific tag is attached to a bookmark |
+| `tagRemoved` | A specific tag is detached from a bookmark |
+| `addedToList` | A bookmark is added to a specific list |
+| `removedFromList` | A bookmark is removed from a specific list |
+| `favourited` | A bookmark is starred |
+| `archived` | A bookmark is archived |
+
+### Supported conditions
+
+Rules can filter bookmarks using conditions including URL substring matches, title matches, bookmark type, source, tag presence, feed origin, favorited state, and archived state. Conditions can be combined with `and` / `or` logic up to ten levels deep.
+
+### Supported actions
+
+| Action | Description |
+|---|---|
+| `addTag` | Attach a tag to the bookmark |
+| `removeTag` | Detach a tag from the bookmark |
+| `addToList` | Add the bookmark to a list |
+| `removeFromList` | Remove the bookmark from a list |
+| `downloadFullPageArchive` | Trigger a full-page archive download |
+| `favouriteBookmark` | Star the bookmark |
+| `archiveBookmark` | Archive the bookmark |
+
+### Example use cases
+
+- **Auto-tag by domain** — When a bookmark is added and the URL contains `reddit.com`, add the tag `reddit`.
+- **Auto-archive newsletters** — When a bookmark is added and the URL contains `substack.com`, archive it immediately.
+- **Route to a list** — When the tag `video` is added, also add the bookmark to a list named "Watch later".
+- **Flag broken imports** — When a bookmark from the `rss` source is added and the type is `link`, trigger a full-page archive download as a backup.
+
+Rules are created and managed in **Settings > Rules**.
+
+## Webhooks
+
+Webhooks let you subscribe to bookmark events so that Karakeep pushes a notification to your own system whenever something happens.
+
+### Subscribing to events
+
+When you create a webhook, you provide a URL and select one or more events to subscribe to:
+
+| Event | Triggered when |
+|---|---|
+| `created` | A new bookmark is saved |
+| `edited` | A bookmark's metadata is updated |
+| `crawled` | A bookmark's link has finished crawling |
+| `ai tagged` | AI has finished tagging a bookmark |
+| `deleted` | A bookmark is deleted |
+
+### Webhook payload
+
+Karakeep sends a `POST` request to your URL with a JSON body:
+
+<CodeGroup>
+
+```json Example payload
+{
+  "jobId": "job_01j9abc123",
+  "bookmarkId": "bm_01j9xyz789",
+  "userId": "usr_01j9def456",
+  "url": "https://example.com/article",
+  "type": "link",
+  "operation": "crawled"
+}
+```
+
+</CodeGroup>
+
+| Field | Type | Description |
+|---|---|---|
+| `jobId` | string | Unique identifier for this webhook delivery job |
+| `bookmarkId` | string | ID of the bookmark that triggered the event |
+| `userId` | string | ID of the user who owns the bookmark |
+| `url` | string | URL of the bookmark (present for link-type bookmarks) |
+| `type` | string | Bookmark type: `link`, `text`, or `asset` |
+| `operation` | string | The event name that triggered this delivery |
+
+### Authentication
+
+To secure your endpoint, set a token when registering the webhook. Karakeep sends the token in the `Authorization: Bearer <token>` header on every request. Verify this header in your receiver to reject unauthorized deliveries.
+
+### Retry behavior
+
+If your endpoint returns a non-2xx response or does not respond within the configured timeout, Karakeep retries the delivery automatically. The number of retries and the per-attempt timeout are controlled by the `WEBHOOK_RETRY_TIMES` and `WEBHOOK_TIMEOUT_SEC` server configuration values.
+
+Webhooks are created and managed in **Settings > Webhooks**.
+
+## API automation
+
+The Karakeep REST API exposes the same operations the web app and mobile clients use. You can use it to script imports, build custom sync tools, or integrate Karakeep with other services.
+
+See the [API reference](/api-reference/overview) for the full endpoint list, authentication details, and request/response schemas.
+
+<Tip>
+  Combine webhooks with the API to build end-to-end automations. For example, subscribe to the `crawled` event, and when it fires, use the API to fetch the bookmark's full content and push it into a writing queue, a team chat, or a second Karakeep instance. The webhook tells you when something is ready; the API lets you act on it.
+</Tip>

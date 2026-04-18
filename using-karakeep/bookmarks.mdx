@@ -1,0 +1,80 @@
+---
+title: "Save, organize, and manage all your bookmarks in Karakeep"
+description: "Learn how to save links, notes, and media as bookmarks, then organize them with favorites, archiving, highlights, and attachments."
+---
+
+Everything in Karakeep starts as a bookmark. You can save web links, write plain-text notes, or upload images and PDFs — and Karakeep will automatically enrich each item with metadata, screenshots, and a full-page archive so your library stays useful even if the original page disappears.
+
+## Bookmark types
+
+Karakeep supports three distinct bookmark types, each suited to a different kind of content.
+
+<CardGroup cols={2}>
+  <Card title="Links" icon="link">
+    URLs saved from the web or a browser extension. Karakeep fetches the page title, description, and preview image, then optionally takes a screenshot and archives the full page content.
+  </Card>
+  <Card title="Notes" icon="pen-line">
+    Quick plain-text entries you type directly into Karakeep. Useful for ideas, quotes, or snippets of context you want to keep alongside your links.
+  </Card>
+  <Card title="Media" icon="image">
+    Images or PDF files you upload directly. Karakeep extracts text and metadata from uploaded files and makes them fully searchable.
+  </Card>
+  <Card title="Full-page archives" icon="archive">
+    When configured, Karakeep stores a local snapshot of any link so you can read it even after the original page is taken down or paywalled.
+  </Card>
+</CardGroup>
+
+## How link crawling works
+
+When you save a link, Karakeep immediately queues a crawl job. The crawl fetches the page in the background and extracts:
+
+- **Title and description** — pulled from HTML `<meta>` tags and Open Graph data.
+- **Preview image** — the Open Graph image or the first significant image on the page.
+- **Screenshot** — a rendered screenshot of the page at save time.
+- **Full-page archive** — a complete snapshot of the HTML, CSS, and assets, stored locally so the page remains readable offline.
+
+You can configure screenshot and archiving behaviour with the `CRAWLER_STORE_SCREENSHOT` and `CRAWLER_FULL_PAGE_ARCHIVE` environment variables.
+
+## Favorites
+
+Star any bookmark to pin it to the dedicated **Favorites** view. Favorites are ideal for content you return to repeatedly — reference material, articles you enjoyed, or links worth sharing — without cluttering your main homepage.
+
+<Tip>
+  Use favorites as a "short list" of your most important saves. Reserve your homepage for the fresh inbox of new items, and reach for favorites when you need something you've already vetted.
+</Tip>
+
+## Archiving
+
+Archiving hides a bookmark from your homepage without deleting it. Archived items remain fully searchable and keep all their tags, highlights, and attachments intact.
+
+Archiving pairs well with a **inbox-zero** reading workflow: save everything to your homepage, work through new arrivals, then archive items once you've read or acted on them. Your homepage stays clean while your full library remains queryable.
+
+## Notes on bookmarks
+
+Attach a personal note to any bookmark to record context, reminders, or next steps. Notes travel with the bookmark and are included in full-text search, so you can recall exactly why something mattered long after you saved it.
+
+## Highlights and attachments
+
+<AccordionGroup>
+  <Accordion title="Highlights">
+    While reading a bookmarked page in Karakeep's reader view, you can select and save highlights — quotes, key ideas, or to-do items. Highlights appear in the bookmark detail view and are indexed for search, so you can jump straight to the passage that mattered without re-reading the whole page.
+  </Accordion>
+  <Accordion title="Attachments">
+    Store extra files alongside any bookmark from the bookmark detail view:
+
+    - **Screenshots and archives** — automatically captured during crawling; serve as a fallback if the original page changes or goes offline.
+    - **Uploaded files** — attach PDFs, images, notes, or any supporting asset you want to keep with the link.
+
+    You can upload new attachments, download existing ones, or detach files you no longer need, all from the detail view.
+  </Accordion>
+</AccordionGroup>
+
+## Favorites vs. archive: an inbox-zero workflow
+
+| State | What it means | When to use it |
+|---|---|---|
+| Default (unsaved state) | Appears on the homepage | New saves waiting to be reviewed |
+| Favorited | Appears in Favorites view and homepage | Gems you return to often |
+| Archived | Hidden from homepage; searchable | Processed items you're done with |
+
+Work through your homepage daily. Star the keepers, archive the rest. Over time your Favorites become a curated highlights reel while your archive holds the full history.

@@ -1,0 +1,74 @@
+---
+title: "Security considerations for your Karakeep instance"
+description: "Understand the security risks of running Karakeep with untrusted users and learn how to mitigate crawler abuse, IP exposure, and unauthorized access."
+---
+
+Karakeep runs a headless browser to fetch bookmark content, which introduces security considerations you should understand before opening the app to untrusted users. The sections below cover the main risk areas and the recommended mitigations.
+
+## Crawler security risks
+
+When a user submits a bookmark, Karakeep's crawler fetches that URL from your server. Because the request originates from your infrastructure, any user who can submit bookmarks has indirect control over outbound HTTP requests made from your network.
+
+<Warning>
+  Giving untrusted users access to Karakeep exposes your deployment to the following risks:
+
+  - **IP exposure** — crawl requests to attacker-controlled sites reveal your server's origin IP, even if the app itself sits behind Cloudflare or another proxy.
+  - **Internal network scanning** — users can submit URLs pointing to internal, non-internet-facing services (e.g. `http://192.168.1.1/admin`), and the crawler will attempt to fetch them from inside your network.
+  - **Unwanted outbound traffic** — users can trigger crawl requests to any site on the internet from your IP addresses.
+</Warning>
+
+## Mitigations
+
+Choose one or more of the following approaches depending on your threat model.
+
+**1. Restrict access to trusted users only**
+
+The simplest mitigation is to keep signups disabled and only grant accounts to people you trust. You can disable new signups from the admin settings and create accounts manually.
+
+<Tip>
+  Disable public signups as soon as you finish initial setup. Go to **Admin Settings** and turn off open registration.
+</Tip>
+
+**2. Route browser traffic through a restricted VPN or egress filter**
+
+Run the Chrome/browser container in a network segment that has outbound access only to the internet (no access to your internal subnets) and that routes through a VPN or egress proxy. This prevents crawl requests from reaching internal services.
+
+**3. Host the browser container outside your network**
+
+Run the headless browser on a separate host that has no access to your internal infrastructure. Set `BROWSER_WEB_URL` to point to that remote browser instance. Even if a user abuses the crawler, the requests originate from a network that cannot reach your private services.
+
+**4. Use a hosted browser service**
+
+Use a managed, sandboxed browser service such as [browserless](https://browserless.io) and point `BROWSER_WEB_URL` at its endpoint. This offloads the crawling entirely to an isolated third-party environment.
+
+## API key management
+
+Karakeep exposes a REST API that is authenticated with API keys. Follow these practices to keep your instance secure.
+
+<Tip>
+  - Generate a unique API key per client (CLI, browser extension, mobile app, integrations). This lets you revoke individual clients without affecting others.
+  - Rotate keys periodically and immediately after suspecting a compromise.
+  - Never commit API keys to source control or expose them in client-side code.
+</Tip>
+
+## NEXTAUTH_SECRET
+
+`NEXTAUTH_SECRET` is used to sign and encrypt authentication session tokens. If this value is weak or publicly known, an attacker can forge valid session cookies.
+
+<Warning>
+  Always set `NEXTAUTH_SECRET` to a long, randomly generated string before going to production. Run `openssl rand -base64 36` to generate a suitable value. Never reuse this secret across different deployments.
+</Warning>
+
+## Rate limiting
+
+Karakeep includes built-in rate limiting for authentication and API endpoints. Rate limiting is disabled by default.
+
+Set `RATE_LIMITING_ENABLED=true` in your environment to enable it. This reduces the risk of brute-force attacks on login and API endpoints.
+
+```bash
+RATE_LIMITING_ENABLED=true
+```
+
+<Tip>
+  Enable rate limiting on any public-facing instance, even if you trust all current users. It protects against credential stuffing and scripted abuse.
+</Tip>

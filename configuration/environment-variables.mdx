@@ -1,0 +1,205 @@
+---
+title: "Karakeep environment variables: complete reference"
+description: "Complete reference for all Karakeep environment variables, covering core settings, AI inference, crawler behavior, storage, authentication, and monitoring."
+---
+
+Karakeep is configured entirely through environment variables. All variables are validated at startup using the schema defined in `packages/shared/config.ts` — the app will refuse to start if a required variable is missing or a value fails validation. The sections below group every variable by concern so you can find what you need quickly.
+
+<Warning>
+  `NEXTAUTH_SECRET` and `MEILI_MASTER_KEY` must be kept secret. Rotate them immediately if they are ever exposed. Generate strong values with `openssl rand -base64 36`.
+</Warning>
+
+<AccordionGroup>
+
+  <Accordion title="Core settings">
+    These variables control the server's listening address, data persistence, JWT signing, and log verbosity. `DATA_DIR` and `NEXTAUTH_SECRET` are required before the app will start.
+
+    | Variable | Required | Default | Description |
+    |---|---|---|---|
+    | `PORT` | No | `3000` | Port the web server listens on. Do not change this when using Docker; map the external port instead. |
+    | `DATA_DIR` | **Yes** | — | Path to the persistent data directory. The SQLite database lives here. Assets are stored at `$DATA_DIR/assets` unless `ASSETS_DIR` is set. |
+    | `ASSETS_DIR` | No | `$DATA_DIR/assets` | Override the directory where crawled assets are stored. |
+    | `NEXTAUTH_URL` | **Yes** | — | Public URL of your Karakeep instance (e.g. `https://karakeep.example.com`). Used for OAuth redirects and sign-out flows. |
+    | `NEXTAUTH_SECRET` | **Yes** | — | Secret used to sign JWT session tokens. Generate with `openssl rand -base64 36`. |
+    | `LOG_LEVEL` | No | `debug` | Winston log level (`error`, `warn`, `info`, `http`, `verbose`, `debug`, `silly`). Set to `warn` in production to reduce noise. |
+    | `DB_WAL_MODE` | No | `false` | Enables WAL mode for the SQLite database, improving concurrent read/write performance. Avoid this if your data directory is on a network-attached drive. |
+    | `MAX_ASSET_SIZE_MB` | No | `50` | Maximum file size in megabytes allowed for user-uploaded assets. |
+    | `RATE_LIMITING_ENABLED` | No | `false` | Enable API rate limiting across all endpoints. |
+    | `DISABLE_NEW_RELEASE_CHECK` | No | `false` | Disable the latest-release check shown in the admin panel. |
+    | `WORKERS_HOST` | No | `127.0.0.1` | Host address the workers process listens on. Set to `0.0.0.0` when running in a container. |
+    | `WORKERS_PORT` | No | `0` (random) | Port for the workers Prometheus `/metrics` endpoint. Fix this to export metrics reliably. |
+    | `WORKERS_ENABLED_WORKERS` | No | all | Comma-separated list of worker names to enable. When set, only these workers run. Valid values: `crawler`, `inference`, `search`, `adminMaintenance`, `video`, `feed`, `assetPreprocessing`, `webhook`, `ruleEngine`, `backup`. |
+    | `WORKERS_DISABLED_WORKERS` | No | — | Comma-separated list of worker names to disable. Takes precedence over `WORKERS_ENABLED_WORKERS`. |
+
+    <Note>
+      If `PORT` is changed inside a Docker container, you must also update the container's internal port mapping — the external port alone is not enough.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Search">
+    Karakeep uses [Meilisearch](https://www.meilisearch.com/) for full-text search. Search is disabled unless `MEILI_ADDR` is set.
+
+    | Variable | Required | Default | Description |
+    |---|---|---|---|
+    | `MEILI_ADDR` | No | — | Address of the Meilisearch instance (e.g. `http://meilisearch:7700`). Omitting this disables full-text search. |
+    | `MEILI_MASTER_KEY` | Required in production | — | Meilisearch master key. Not required in local development. Generate with `openssl rand -base64 36 \| tr -dc 'A-Za-z0-9'`. |
+    | `SEARCH_NUM_WORKERS` | No | `1` | Number of concurrent search-indexing workers. Increase when indexing large volumes of content. |
+    | `SEARCH_JOB_TIMEOUT_SEC` | No | `30` | Seconds before a search-indexing job times out. Increase for bookmarks with very large content. |
+
+    <Warning>
+      Always set `MEILI_MASTER_KEY` in production. Running Meilisearch without a master key leaves the index unauthenticated.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="AI / Inference">
+    Set either `OPENAI_API_KEY` or `OLLAMA_BASE_URL` to enable automatic AI tagging and summarization. If neither is set, inference is skipped entirely. See [Configure AI tagging and summarization](/configuration/ai-providers) for provider-specific setup guides.
+
+    | Variable | Required | Default | Description |
+    |---|---|---|---|
+    | `OPENAI_API_KEY` | No | — | OpenAI API key. Setting this enables OpenAI-based inference. |
+    | `OPENAI_BASE_URL` | No | — | Override the OpenAI API base URL. Use this for Azure, Gemini, OpenRouter, Cloudflare, Perplexity, or other OpenAI-compatible providers. |
+    | `OPENAI_PROXY_URL` | No | — | HTTP proxy URL for all OpenAI API requests (e.g. `http://proxy.example.com:8080`). |
+    | `OPENAI_SERVICE_TIER` | No | — | OpenAI service tier: `auto`, `default`, or `flex`. `flex` reduces cost at the expense of latency. |
+    | `OLLAMA_BASE_URL` | No | — | Base URL of a local Ollama instance (e.g. `http://ollama:11434`). Setting this enables Ollama-based inference. Do not set alongside `OPENAI_API_KEY`. |
+    | `OLLAMA_KEEP_ALIVE` | No | — | Controls how long Ollama keeps the model loaded after a request. Examples: `5m`, `-1m` (indefinite), `0` (unload immediately). |
+    | `INFERENCE_TEXT_MODEL` | No | `gpt-4.1-mini` | Model used for text tagging and summarization. Change this when using Ollama or another provider. |
+    | `INFERENCE_IMAGE_MODEL` | No | `gpt-4o-mini` | Model used for image analysis. Must support vision (e.g. `llava` for Ollama). |
+    | `EMBEDDING_TEXT_MODEL` | No | `text-embedding-3-small` | Model used to generate text embeddings. |
+    | `INFERENCE_CONTEXT_LENGTH` | No | `2048` | Maximum tokens sent to the model. Larger values produce better tags but cost more. Check your model's supported context window. |
+    | `INFERENCE_MAX_OUTPUT_TOKENS` | No | `2048` | Maximum tokens the model may generate in its response. Increase for longer summaries. |
+    | `INFERENCE_USE_MAX_COMPLETION_TOKENS` | No | `false` | Use `max_completion_tokens` instead of the deprecated `max_tokens` parameter. Required for GPT-5 and o-series models. |
+    | `INFERENCE_LANG` | No | `english` | Language in which AI tags are generated. |
+    | `INFERENCE_ENABLE_AUTO_TAGGING` | No | `true` | Enable or disable automatic AI tagging for new bookmarks. |
+    | `INFERENCE_ENABLE_AUTO_SUMMARIZATION` | No | `false` | Enable automatic AI summarization for new bookmarks. |
+    | `INFERENCE_OUTPUT_SCHEMA` | No | `structured` | Output format: `structured` (preferred), `json`, or `plain`. Use `json` or `plain` if your model does not support structured output. |
+    | `INFERENCE_NUM_WORKERS` | No | `1` | Concurrent AI inference workers. Increase to process tagging jobs in parallel. |
+    | `INFERENCE_JOB_TIMEOUT_SEC` | No | `30` | Seconds before an inference job times out. Increase when using slow local hardware. |
+    | `INFERENCE_FETCH_TIMEOUT_SEC` | No | `300` | (Ollama only) Timeout for the HTTP request to the Ollama server. Increase if inference takes longer than 5 minutes. |
+
+    <Note>
+      You can append custom instructions to the tagging prompt from **User Settings → AI Settings**. Use placeholders `$tags`, `$aiTags`, or `$userTags` to reference existing tags in your prompt.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Crawler">
+    The crawler fetches and archives web pages. A headless Chromium browser is optional but required for screenshots, JavaScript rendering, and full-page archiving.
+
+    | Variable | Required | Default | Description |
+    |---|---|---|---|
+    | `BROWSER_WEB_URL` | No | — | HTTP debugging address of a Chrome/Chromium instance. The worker resolves the WebSocket address from this endpoint. |
+    | `BROWSER_WEBSOCKET_URL` | No | — | WebSocket address of the browser debugging console. Use this if you already have the WebSocket URL (e.g. from [Browserless](https://browserless.io)). |
+    | `BROWSER_CONNECT_ONDEMAND` | No | `false` | When `true`, the browser is launched only when a crawl is requested rather than kept connected. Useful with on-demand browser services. |
+    | `BROWSER_COOKIE_PATH` | No | — | Path to a JSON file containing cookies to inject into the browser context. Each cookie object requires `name` and `value`; `domain`, `path`, `expires`, `httpOnly`, `secure`, and `sameSite` are optional. |
+    | `CRAWLER_NUM_WORKERS` | No | `1` | Concurrent crawling jobs. Increase with caution — more workers consume more memory and CPU. |
+    | `CRAWLER_JOB_TIMEOUT_SEC` | No | `60` | Seconds before an entire crawl job times out. Increase on slow connections or low-powered devices. |
+    | `CRAWLER_NAVIGATE_TIMEOUT_SEC` | No | `30` | Seconds allowed to navigate to a page and follow redirects. |
+    | `CRAWLER_PARSE_TIMEOUT_SEC` | No | `60` | Seconds allowed for the HTML parsing subprocess (metadata extraction and readability). |
+    | `CRAWLER_PARSER_MEM_LIMIT_MB` | No | `512` | Maximum heap in MB for the HTML parsing subprocess. Increase if the parser runs out of memory on large pages. |
+    | `CRAWLER_SCREENSHOT_TIMEOUT_SEC` | No | `5` | Seconds to wait for a screenshot to complete. Increase for full-page screenshots of long pages. |
+    | `CRAWLER_DOWNLOAD_BANNER_IMAGE` | No | `true` | Cache the banner image for bookmark cards locally. Disabling this saves storage but is vulnerable to link rot. |
+    | `CRAWLER_STORE_SCREENSHOT` | No | `true` | Store a screenshot of each crawled page as a fallback image. |
+    | `CRAWLER_FULL_PAGE_SCREENSHOT` | No | `false` | Capture a full-page screenshot instead of just the visible viewport. Significantly increases disk usage. |
+    | `CRAWLER_STORE_PDF` | No | `false` | Store a PDF snapshot of each crawled page. Increases disk usage. |
+    | `CRAWLER_FULL_PAGE_ARCHIVE` | No | `false` | Store a complete local copy of the page (HTML, images, fonts). Disabled by default due to high disk usage. |
+    | `CRAWLER_MONOLITH_TIMEOUT_SEC` | No | `5` | Seconds allowed for the monolith archiver before it is killed. Increase for slow servers. |
+    | `CRAWLER_MONOLITH_ARGS` | No | `[]` | Additional arguments passed to monolith, separated by `%%`. Example: `--no-fonts%%--no-audio`. Do not re-specify `-t`, `-b`, or `-o`. |
+    | `CRAWLER_VIDEO_DOWNLOAD` | No | `false` | Download videos using yt-dlp. |
+    | `CRAWLER_VIDEO_DOWNLOAD_MAX_SIZE` | No | `50` | Maximum video file size in MB. Set to `-1` to disable the limit. |
+    | `CRAWLER_VIDEO_DOWNLOAD_TIMEOUT_SEC` | No | `600` | Seconds allowed for a video download to finish. |
+    | `CRAWLER_YTDLP_ARGS` | No | `[]` | Additional yt-dlp arguments, separated by `%%`. |
+    | `CRAWLER_ENABLE_ADBLOCKER` | No | `true` | Enable the built-in adblocker. Disable if the worker fails to download ad-blocking lists on startup. |
+    | `CRAWLER_HTTP_PROXY` | No | — | HTTP proxy URL for outgoing requests. Multiple proxies can be passed as a comma-separated list; one is chosen at random per request. |
+    | `CRAWLER_HTTPS_PROXY` | No | — | HTTPS proxy URL for outgoing requests. Supports multiple comma-separated proxies. |
+    | `CRAWLER_NO_PROXY` | No | — | Comma-separated hostnames or IPs that bypass the proxy (e.g. `localhost,127.0.0.1,.local`). |
+    | `CRAWLER_ALLOWED_INTERNAL_HOSTNAMES` | No | — | Whitelist internal hostnames that the crawler is allowed to reach. Supports wildcards (e.g. `.internal.example.com`). Pass `.` to allow all. |
+    | `CRAWLER_DOMAIN_RATE_LIMIT_WINDOW_MS` | No | — | Time window in milliseconds for per-domain crawl rate limiting. Both this and `CRAWLER_DOMAIN_RATE_LIMIT_MAX_REQUESTS` must be set to enable rate limiting. |
+    | `CRAWLER_DOMAIN_RATE_LIMIT_MAX_REQUESTS` | No | — | Maximum crawler requests per domain within the configured window. |
+    | `HTML_CONTENT_SIZE_INLINE_THRESHOLD_BYTES` | No | `5120` | Threshold in bytes above which HTML content is stored in the asset store instead of inline in the database. |
+  </Accordion>
+
+  <Accordion title="Asset storage">
+    By default, Karakeep stores assets on the local filesystem inside `DATA_DIR`. Setting `ASSET_STORE_S3_ENDPOINT` switches to S3-compatible object storage. See [Configure asset storage](/configuration/storage) for a full setup guide.
+
+    | Variable | Required | Default | Description |
+    |---|---|---|---|
+    | `ASSET_STORE_S3_ENDPOINT` | No | — | S3 endpoint URL. **Setting this variable switches Karakeep to S3 storage.** Required for non-AWS services like MinIO (e.g. `http://minio:9000`). |
+    | `ASSET_STORE_S3_REGION` | No | — | S3 region (e.g. `us-east-1`). |
+    | `ASSET_STORE_S3_BUCKET` | Required with S3 | — | S3 bucket name where assets will be stored. |
+    | `ASSET_STORE_S3_ACCESS_KEY_ID` | Required with S3 | — | S3 access key ID for authentication. |
+    | `ASSET_STORE_S3_SECRET_ACCESS_KEY` | Required with S3 | — | S3 secret access key for authentication. |
+    | `ASSET_STORE_S3_FORCE_PATH_STYLE` | No | `false` | Force path-style URLs (`endpoint/bucket/key`) instead of virtual-hosted style. Required for MinIO and most self-hosted S3-compatible services. |
+  </Accordion>
+
+  <Accordion title="OCR">
+    Karakeep uses [Tesseract.js](https://github.com/naptha/tesseract.js) to extract text from images by default. You can optionally delegate OCR to the configured LLM instead.
+
+    | Variable | Required | Default | Description |
+    |---|---|---|---|
+    | `OCR_LANGS` | No | `eng` | Comma-separated Tesseract language codes (e.g. `eng,fra,deu`). Set to an empty string to disable OCR entirely. Language codes are listed in the [Tesseract data files reference](https://tesseract-ocr.github.io/tessdoc/Data-Files-in-different-versions.html). |
+    | `OCR_CACHE_DIR` | No | OS temp dir | Directory where Tesseract downloads its language models. By default models are not persisted between restarts. |
+    | `OCR_CONFIDENCE_THRESHOLD` | No | `50` | Minimum Tesseract confidence score (0–100). Text below this threshold is discarded. |
+    | `OCR_USE_LLM` | No | `false` | Use the configured inference model (OpenAI or Ollama) for OCR instead of Tesseract. Produces better results on complex images but requires a configured inference provider. Falls back to Tesseract if no provider is set. |
+    | `ASSET_PREPROCESSING_NUM_WORKERS` | No | `1` | Concurrent asset preprocessing workers (image processing, OCR). Increase when processing many images or PDFs. |
+    | `ASSET_PREPROCESSING_JOB_TIMEOUT_SEC` | No | `60` | Seconds before an asset preprocessing job times out. Increase for large images or PDFs. |
+  </Accordion>
+
+  <Accordion title="Webhooks">
+    Karakeep can notify external services when bookmarks are created, updated, or crawled. Webhooks are configured per user in the UI; these variables control global delivery behavior.
+
+    | Variable | Required | Default | Description |
+    |---|---|---|---|
+    | `WEBHOOK_TIMEOUT_SEC` | No | `5` | Seconds before a webhook request times out. |
+    | `WEBHOOK_RETRY_TIMES` | No | `3` | Number of retry attempts for failed webhook deliveries. Set to `0` to disable retries. |
+    | `WEBHOOK_NUM_WORKERS` | No | `1` | Concurrent webhook delivery workers. Increase if you have many endpoints or high webhook volume. |
+    | `MAX_WEBHOOKS_PER_USER` | No | `100` | Maximum number of webhooks a single user can create. |
+
+    <Note>
+      Each webhook request includes an `Authorization: Bearer <WEBHOOK_TOKEN>` header for authentication. The JSON body contains `jobId`, `type`, `bookmarkId`, `userId`, `url`, and `operation`.
+    </Note>
+  </Accordion>
+
+  <Accordion title="SMTP">
+    Configure SMTP to enable email-based features such as email verification during signup. SMTP settings are required when `EMAIL_VERIFICATION_REQUIRED` is `true`.
+
+    | Variable | Required | Default | Description |
+    |---|---|---|---|
+    | `SMTP_HOST` | No | — | SMTP server hostname or IP address. Setting this enables email functionality. |
+    | `SMTP_PORT` | No | `587` | SMTP server port. Common values: `587` (STARTTLS), `465` (SSL/TLS), `25` (unencrypted). |
+    | `SMTP_SECURE` | No | `false` | Use SSL/TLS. Set to `true` for port 465; leave `false` for port 587 with STARTTLS. |
+    | `SMTP_USER` | No | — | SMTP authentication username (usually an email address). |
+    | `SMTP_PASSWORD` | No | — | SMTP authentication password. For Gmail, use an app-specific password. |
+    | `SMTP_FROM` | No | — | The "From" address on sent emails. Must be a valid email address. |
+  </Accordion>
+
+  <Accordion title="Authentication">
+    Control how users sign up, sign in, and link accounts. See [Set up authentication and user management](/configuration/authentication) for step-by-step OAuth/SSO setup.
+
+    | Variable | Required | Default | Description |
+    |---|---|---|---|
+    | `DISABLE_SIGNUPS` | No | `false` | Prevent new user registrations. The signup button is hidden in the UI. |
+    | `DISABLE_PASSWORD_AUTH` | No | `false` | Disable local username/password login and registration. Only OAuth sign-in is available when enabled. |
+    | `EMAIL_VERIFICATION_REQUIRED` | No | `false` | Require email verification before a new account can be used. SMTP must be configured when this is enabled. |
+    | `OAUTH_WELLKNOWN_URL` | No | — | OIDC discovery URL from your OAuth provider (the `/.well-known/openid-configuration` endpoint). |
+    | `OAUTH_CLIENT_ID` | No | — | OAuth client ID from your provider. |
+    | `OAUTH_CLIENT_SECRET` | No | — | OAuth client secret from your provider. |
+    | `OAUTH_SCOPE` | No | `openid email profile` | Space-delimited list of OAuth scopes to request. |
+    | `OAUTH_PROVIDER_NAME` | No | `Custom Provider` | Display name shown on the sign-in page as "Sign in with \<name\>". |
+    | `OAUTH_AUTO_REDIRECT` | No | `false` | Automatically redirect to the OAuth provider instead of showing the login page. Only useful when `DISABLE_PASSWORD_AUTH` is also enabled. |
+    | `OAUTH_ALLOW_DANGEROUS_EMAIL_ACCOUNT_LINKING` | No | `false` | Automatically link an incoming OAuth login to an existing local account with the same email address. Only enable if you fully trust the OAuth provider. |
+    | `OAUTH_TIMEOUT` | No | `3500` | Milliseconds to wait for the OAuth provider to respond. Increase if you see `outgoing request timed out` errors. |
+  </Accordion>
+
+  <Accordion title="Monitoring">
+    Karakeep supports distributed tracing via OpenTelemetry and exposes Prometheus metrics.
+
+    | Variable | Required | Default | Description |
+    |---|---|---|---|
+    | `OTEL_TRACING_ENABLED` | No | `false` | Enable OpenTelemetry tracing. When disabled, all tracing is a no-op. |
+    | `OTEL_EXPORTER_OTLP_ENDPOINT` | No | — | OTLP HTTP endpoint to send traces to (e.g. `http://jaeger:4318/v1/traces`). If unset, traces are logged to the console. |
+    | `OTEL_SERVICE_NAME` | No | `karakeep` | Service name shown in your tracing backend. A suffix is appended automatically (e.g. `karakeep-api`, `karakeep-workers`). |
+    | `OTEL_SAMPLE_RATE` | No | `1.0` | Trace sampling rate between `0.0` and `1.0`. Lower values reduce overhead and storage costs in production. |
+    | `PROMETHEUS_AUTH_TOKEN` | No | random | Enable the Prometheus metrics endpoint at `/api/metrics`. Requests must include `Authorization: Bearer <token>`. A random token is generated at startup if this is not set — fix it to a known value for reliable scraping. Token must not contain special characters. |
+    | `WORKERS_PORT` | No | `0` (random) | Port for the workers Prometheus `/metrics` endpoint. Fix this to a stable value when scraping from an external system. |
+  </Accordion>
+
+</AccordionGroup>

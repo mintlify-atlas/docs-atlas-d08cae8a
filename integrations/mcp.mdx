@@ -1,0 +1,73 @@
+---
+title: "Integrate Karakeep with AI tools via the MCP server"
+description: "Connect Karakeep to any LLM that supports the Model Context Protocol to search, create, and organize bookmarks through natural language."
+---
+
+Karakeep ships a Model Context Protocol (MCP) server that exposes your bookmark library to LLM-powered tools such as Claude Desktop. Once connected, you can ask your AI assistant to search your saved links, create new bookmarks, apply tags, and organize content into lists — all through natural conversation.
+
+## Supported tools
+
+The MCP server exposes the following capabilities to connected LLMs:
+
+- Searching bookmarks
+- Adding and removing bookmarks from lists
+- Attaching and detaching tags on bookmarks
+- Creating new lists
+- Creating text and URL bookmarks
+
+## Setup with Claude Desktop
+
+Add the Karakeep MCP server to your Claude Desktop configuration file (`claude_desktop_config.json`). Choose either the NPM or Docker method.
+
+<Tabs>
+  <Tab title="NPM">
+    ```json claude_desktop_config.json
+    {
+      "mcpServers": {
+        "karakeep": {
+          "command": "npx",
+          "args": [
+            "@karakeep/mcp"
+          ],
+          "env": {
+            "KARAKEEP_API_ADDR": "https://<YOUR_SERVER_ADDR>",
+            "KARAKEEP_API_KEY": "<YOUR_TOKEN>"
+          }
+        }
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Docker">
+    ```json claude_desktop_config.json
+    {
+      "mcpServers": {
+        "karakeep": {
+          "command": "docker",
+          "args": [
+            "run",
+            "-e",
+            "KARAKEEP_API_ADDR=https://<YOUR_SERVER_ADDR>",
+            "-e",
+            "KARAKEEP_API_KEY=<YOUR_TOKEN>",
+            "ghcr.io/karakeep-app/karakeep-mcp:latest"
+          ]
+        }
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+Replace `<YOUR_SERVER_ADDR>` with the full URL of your Karakeep instance and `<YOUR_TOKEN>` with an API key from **Settings → API Keys**.
+
+## Environment variables
+
+| Variable | Description |
+| --- | --- |
+| `KARAKEEP_API_ADDR` | Full URL of your Karakeep instance (for example, `https://karakeep.example.com`) |
+| `KARAKEEP_API_KEY` | API key generated in **Settings → API Keys** |
+
+<Note>
+  The MCP server uses these environment variables to authenticate all requests. Treat your API key as a secret and avoid committing it to version control.
+</Note>

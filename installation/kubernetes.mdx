@@ -1,0 +1,139 @@
+---
+title: "Deploy Karakeep on Kubernetes with Kustomize or Helm"
+description: "Run Karakeep on a Kubernetes cluster using the official Kustomize manifests or the community-maintained Helm chart in a separate repository."
+---
+
+Karakeep provides official Kubernetes manifests in the repository that you can deploy with Kustomize. A community-maintained Helm chart is also available as an alternative. This guide covers both approaches.
+
+## Requirements
+
+- A running Kubernetes cluster
+- `kubectl` configured to access the cluster
+- `kustomize` (for the manifests approach) or `helm` (for the Helm chart approach)
+
+## Deploy with Kustomize
+
+<Steps>
+  <Step title="Get the deployment manifests">
+    Clone the Karakeep repository and copy the `kubernetes/` directory to a location of your choice.
+
+    ```bash
+    git clone https://github.com/karakeep-app/karakeep.git
+    cp -r karakeep/kubernetes ./karakeep-k8s
+    cd karakeep-k8s
+    ```
+
+    The directory contains deployments for the web app, Chrome, and Meilisearch, along with persistent volume claims, services, and a Kustomize configuration.
+  </Step>
+
+  <Step title="Configure environment variables">
+    Copy the sample environment file and edit it to match your setup.
+
+    ```bash
+    cp .env_sample .env
+    ```
+
+    Set `NEXTAUTH_URL` to the public URL where your Karakeep instance will be accessible. Use `KARAKEEP_VERSION=release` for the latest stable build, or pin to a specific version such as `0.10.0`.
+
+    See the [environment variables reference](/configuration/environment-variables) for all available options.
+  </Step>
+
+  <Step title="Configure secrets">
+    Copy the sample secrets file and replace the placeholder values with generated secrets.
+
+    ```bash
+    cp .secrets_sample .secrets
+    ```
+
+    <Warning>
+      You must replace the sample secret values. Use `openssl rand -base64 36` to generate strong random strings for `NEXTAUTH_SECRET` and `MEILI_MASTER_KEY`.
+    </Warning>
+  </Step>
+
+  <Step title="Configure OpenAI (optional)">
+    To enable automatic tagging, add your OpenAI API key to the `.env` file.
+
+    ```bash .env
+    OPENAI_API_KEY=<your-key>
+    ```
+
+    See [AI providers](/configuration/ai-providers) for instructions on using Ollama or another local model provider.
+  </Step>
+
+  <Step title="Deploy the service">
+    Deploy all manifests to your cluster.
+
+    ```bash
+    make deploy
+    ```
+
+    This applies the Kustomize configuration, which creates the `karakeep` namespace and deploys all resources into it.
+  </Step>
+
+  <Step title="Access the service">
+    By default, the manifests expose the web service as a `LoadBalancer`. Find the assigned IP address:
+
+    ```bash
+    kubectl get services -n karakeep
+    ```
+
+    Open `http://<loadbalancer-ip>:3000` in your browser. You will be greeted with the sign-in page.
+  </Step>
+</Steps>
+
+## Accessing via Ingress
+
+If you prefer to use an Ingress instead of a LoadBalancer, edit the sample ingress manifest in the `kubernetes/` directory and set the host to your chosen DNS name.
+
+Then patch the web service to `ClusterIP` so it is only reachable through the Ingress:
+
+```bash
+kubectl -n karakeep patch service web -p '{"spec":{"type":"ClusterIP"}}'
+```
+
+Apply the Ingress resource to make Karakeep available at your chosen URL.
+
+### Setting up HTTPS
+
+To configure TLS, create a secret from your certificate and key files in the `karakeep` namespace:
+
+```bash
+kubectl --namespace karakeep create secret tls karakeep-web-tls \
+  --cert=/path/to/your.crt \
+  --key=/path/to/your.key
+```
+
+Then update the Ingress spec to reference the secret:
+
+```yaml
+spec:
+  tls:
+    - hosts:
+        - karakeep.example.com
+      secretName: karakeep-web-tls
+```
+
+Make sure the host in the `tls` block matches the host in the HTTP rules.
+
+## Deploy with Helm
+
+The Helm charts for Karakeep are maintained in a separate repository at [github.com/karakeep-app/helm-charts](https://github.com/karakeep-app/helm-charts). Refer to that repository for chart installation instructions, available values, and versioning information.
+
+## Updating
+
+To update Karakeep, edit the `KARAKEEP_VERSION` value in your `kustomization.yaml` file, then redeploy:
+
+```bash
+make clean deploy
+```
+
+If you are using `release` as the image tag, you can also delete the web pod to force a fresh pull. The deployment has `imagePullPolicy: Always`, so the pod will pull the latest `release` image when it restarts:
+
+```bash
+kubectl -n karakeep delete pod -l app=web
+```
+
+## Related
+
+- [Environment variables reference](/configuration/environment-variables)
+- [Docker Compose installation](/installation/docker)

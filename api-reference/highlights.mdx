@@ -1,0 +1,190 @@
+---
+title: "Highlights API — create and manage text highlights"
+description: "Create and manage text highlights within bookmarks. Highlights mark character ranges with a color and an optional note for later reference."
+---
+
+Highlights let you mark specific passages within a bookmark's content using character offsets. Each highlight supports color coding (`yellow`, `red`, `green`, or `blue`) and an optional freeform note. All highlight endpoints require a Bearer token in the `Authorization` header.
+
+---
+
+## GET /highlights
+
+Retrieve a paginated list of all highlights across all bookmarks for the authenticated user.
+
+<ParamField query="limit" type="number">
+  Maximum number of highlights to return per page.
+</ParamField>
+
+<ParamField query="cursor" type="string">
+  Cursor from a previous response to fetch the next page.
+</ParamField>
+
+**Response — 200**
+
+<ResponseField name="highlights" type="array">
+  Array of [Highlight objects](#highlight-object).
+</ResponseField>
+
+<ResponseField name="nextCursor" type="string | null">
+  Cursor for the next page, or `null` if there are no more results.
+</ResponseField>
+
+```bash
+curl "https://try.karakeep.app/api/v1/highlights?limit=25" \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## POST /highlights
+
+Create a new text highlight on a bookmark. Highlights are positioned using character offsets within the bookmark's content.
+
+<ParamField body="bookmarkId" type="string" required>
+  The ID of the bookmark to highlight.
+</ParamField>
+
+<ParamField body="startOffset" type="number" required>
+  Zero-based character offset where the highlight begins.
+</ParamField>
+
+<ParamField body="endOffset" type="number" required>
+  Zero-based character offset where the highlight ends (exclusive).
+</ParamField>
+
+<ParamField body="text" type="string | null" required>
+  The highlighted text content, or `null` if not available.
+</ParamField>
+
+<ParamField body="note" type="string | null" required>
+  An optional note associated with the highlight, or `null`.
+</ParamField>
+
+<ParamField body="color" type="string" default="yellow">
+  Highlight color. One of `yellow`, `red`, `green`, or `blue`.
+</ParamField>
+
+**Response — 201**
+
+Returns the created [Highlight object](#highlight-object).
+
+```bash
+curl -X POST https://try.karakeep.app/api/v1/highlights \
+  -H "Authorization: Bearer <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "bookmarkId": "ieidlxygmwj87oxz5hxttoc8",
+    "startOffset": 120,
+    "endOffset": 195,
+    "text": "Cursor-based pagination is more stable than offset pagination.",
+    "note": "Good to remember for API design.",
+    "color": "green"
+  }'
+```
+
+---
+
+## GET /highlights/{highlightId}
+
+Retrieve a single highlight by its ID.
+
+<ParamField path="highlightId" type="string" required>
+  The unique identifier of the highlight.
+</ParamField>
+
+**Response — 200**
+
+Returns the [Highlight object](#highlight-object).
+
+```bash
+curl https://try.karakeep.app/api/v1/highlights/ieidlxygmwj87oxz5hxttoc8 \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## PATCH /highlights/{highlightId}
+
+Partially update a highlight. Only `color` and `note` can be changed after creation.
+
+<ParamField path="highlightId" type="string" required>
+  The unique identifier of the highlight.
+</ParamField>
+
+<ParamField body="color" type="string">
+  Updated color. One of `yellow`, `red`, `green`, or `blue`.
+</ParamField>
+
+<ParamField body="note" type="string | null">
+  Updated note, or `null` to remove it.
+</ParamField>
+
+**Response — 200**
+
+Returns the updated [Highlight object](#highlight-object).
+
+```bash
+curl -X PATCH https://try.karakeep.app/api/v1/highlights/ieidlxygmwj87oxz5hxttoc8 \
+  -H "Authorization: Bearer <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"color": "blue", "note": "Revisit this when designing the next API."}'
+```
+
+---
+
+## DELETE /highlights/{highlightId}
+
+Delete a highlight by its ID.
+
+<ParamField path="highlightId" type="string" required>
+  The unique identifier of the highlight.
+</ParamField>
+
+**Response — 200**
+
+Returns the deleted [Highlight object](#highlight-object).
+
+```bash
+curl -X DELETE https://try.karakeep.app/api/v1/highlights/ieidlxygmwj87oxz5hxttoc8 \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## Highlight object
+
+<ResponseField name="id" type="string">
+  Unique highlight identifier.
+</ResponseField>
+
+<ResponseField name="bookmarkId" type="string">
+  ID of the bookmark this highlight belongs to.
+</ResponseField>
+
+<ResponseField name="userId" type="string">
+  ID of the user who created the highlight.
+</ResponseField>
+
+<ResponseField name="startOffset" type="number">
+  Zero-based character offset where the highlight begins.
+</ResponseField>
+
+<ResponseField name="endOffset" type="number">
+  Zero-based character offset where the highlight ends.
+</ResponseField>
+
+<ResponseField name="color" type="string">
+  Highlight color. One of `yellow`, `red`, `green`, or `blue`.
+</ResponseField>
+
+<ResponseField name="text" type="string | null">
+  The highlighted text, or `null` if not captured.
+</ResponseField>
+
+<ResponseField name="note" type="string | null">
+  An optional note associated with this highlight, or `null`.
+</ResponseField>
+
+<ResponseField name="createdAt" type="string">
+  ISO 8601 timestamp when the highlight was created.
+</ResponseField>

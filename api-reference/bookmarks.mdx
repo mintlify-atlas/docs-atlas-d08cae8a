@@ -1,0 +1,463 @@
+---
+title: "Bookmarks API — create, search, and manage bookmarks"
+description: "Create, retrieve, update, delete, and search bookmarks. Manage tags, highlights, and binary assets attached to individual bookmark records."
+---
+
+Bookmarks are the core resource in Karakeep. Each bookmark has one of three content types: `link` (a URL), `text` (a plain-text note), or `asset` (an uploaded image or PDF). All bookmark endpoints require a Bearer token in the `Authorization` header.
+
+---
+
+## GET /bookmarks
+
+Retrieve a paginated list of all bookmarks for the authenticated user.
+
+<ParamField query="archived" type="boolean">
+  Filter to only archived (`true`) or non-archived (`false`) bookmarks.
+</ParamField>
+
+<ParamField query="favourited" type="boolean">
+  Filter to only favourited (`true`) or non-favourited (`false`) bookmarks.
+</ParamField>
+
+<ParamField query="sortOrder" type="string" default="desc">
+  Sort order by creation date. One of `asc` or `desc`.
+</ParamField>
+
+<ParamField query="limit" type="number">
+  Maximum number of bookmarks to return per page.
+</ParamField>
+
+<ParamField query="cursor" type="string">
+  Cursor from a previous response to fetch the next page.
+</ParamField>
+
+<ParamField query="includeContent" type="boolean" default="false">
+  When `true`, the full HTML or text content of each bookmark is included in the response. Omit for lighter responses when only metadata is needed.
+</ParamField>
+
+**Response — 200**
+
+<ResponseField name="bookmarks" type="array">
+  Array of bookmark objects.
+</ResponseField>
+
+<ResponseField name="nextCursor" type="string | null">
+  Cursor for the next page, or `null` if there are no more results.
+</ResponseField>
+
+```bash
+curl "https://try.karakeep.app/api/v1/bookmarks?limit=10&favourited=true" \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## POST /bookmarks
+
+Create a new bookmark. The `type` field determines the bookmark type. For `link` bookmarks, if a bookmark with the same URL already exists, the existing record is returned with a `200` status code instead of `201`.
+
+<ParamField body="type" type="string" required>
+  Bookmark type. One of `link`, `text`, or `asset`.
+</ParamField>
+
+<ParamField body="url" type="string">
+  Required when `type` is `link`. Must be a valid URI.
+</ParamField>
+
+<ParamField body="text" type="string">
+  Required when `type` is `text`. The plain-text content.
+</ParamField>
+
+<ParamField body="assetId" type="string">
+  Required when `type` is `asset`. The ID of a previously uploaded asset.
+</ParamField>
+
+<ParamField body="assetType" type="string">
+  Required when `type` is `asset`. One of `image` or `pdf`.
+</ParamField>
+
+<ParamField body="title" type="string">
+  Optional title. Maximum 1000 characters.
+</ParamField>
+
+<ParamField body="archived" type="boolean">
+  Whether to create the bookmark in archived state.
+</ParamField>
+
+<ParamField body="favourited" type="boolean">
+  Whether to create the bookmark as a favourite.
+</ParamField>
+
+<ParamField body="note" type="string">
+  A private note attached to the bookmark.
+</ParamField>
+
+<ParamField body="summary" type="string">
+  A short summary of the bookmark's content.
+</ParamField>
+
+<ParamField body="createdAt" type="string">
+  ISO 8601 timestamp. Allows back-dating imported bookmarks.
+</ParamField>
+
+<ParamField body="source" type="string">
+  Origin of the bookmark. One of `api`, `web`, `cli`, `mobile`, `extension`, `singlefile`, `rss`, or `import`.
+</ParamField>
+
+**Response — 201** (or 200 if the URL already exists)
+
+Returns the full [Bookmark object](#bookmark-object).
+
+```bash
+# Create a link bookmark
+curl -X POST https://try.karakeep.app/api/v1/bookmarks \
+  -H "Authorization: Bearer <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"type": "link", "url": "https://example.com"}'
+
+# Create a text note
+curl -X POST https://try.karakeep.app/api/v1/bookmarks \
+  -H "Authorization: Bearer <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"type": "text", "text": "Remember to follow up on this."}'
+```
+
+---
+
+## GET /bookmarks/search
+
+Full-text search across all bookmarks. Searches titles, content, descriptions, and notes.
+
+<ParamField query="q" type="string" required>
+  The search query string.
+</ParamField>
+
+<ParamField query="sortOrder" type="string" default="relevance">
+  Sort order for results. One of `relevance`, `asc`, or `desc`.
+</ParamField>
+
+<ParamField query="limit" type="number">
+  Maximum number of items to return per page.
+</ParamField>
+
+<ParamField query="cursor" type="string">
+  Cursor from a previous response to fetch the next page.
+</ParamField>
+
+<ParamField query="includeContent" type="boolean" default="false">
+  Include full bookmark content in the response.
+</ParamField>
+
+**Response — 200**
+
+Returns a paginated list of bookmarks matching the query, in the same shape as `GET /bookmarks`.
+
+```bash
+curl "https://try.karakeep.app/api/v1/bookmarks/search?q=typescript+generics&limit=5" \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## GET /bookmarks/{bookmarkId}
+
+Retrieve a single bookmark by its ID.
+
+<ParamField path="bookmarkId" type="string" required>
+  The unique identifier of the bookmark.
+</ParamField>
+
+<ParamField query="includeContent" type="boolean" default="false">
+  Include full HTML or text content in the response.
+</ParamField>
+
+**Response — 200**
+
+Returns the full [Bookmark object](#bookmark-object).
+
+```bash
+curl https://try.karakeep.app/api/v1/bookmarks/ieidlxygmwj87oxz5hxttoc8 \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## PATCH /bookmarks/{bookmarkId}
+
+Partially update a bookmark. Only the fields you include in the request body are changed.
+
+<ParamField path="bookmarkId" type="string" required>
+  The unique identifier of the bookmark.
+</ParamField>
+
+<ParamField body="title" type="string | null">
+  Updated title. Maximum 1000 characters. Pass `null` to clear.
+</ParamField>
+
+<ParamField body="archived" type="boolean">
+  Set archived status.
+</ParamField>
+
+<ParamField body="favourited" type="boolean">
+  Set favourited status.
+</ParamField>
+
+<ParamField body="note" type="string">
+  Updated private note.
+</ParamField>
+
+<ParamField body="summary" type="string | null">
+  Updated summary. Pass `null` to clear.
+</ParamField>
+
+<ParamField body="url" type="string">
+  Updated URL (link bookmarks only).
+</ParamField>
+
+<ParamField body="description" type="string | null">
+  Updated description (link bookmarks only).
+</ParamField>
+
+<ParamField body="author" type="string | null">
+  Updated author (link bookmarks only).
+</ParamField>
+
+<ParamField body="publisher" type="string | null">
+  Updated publisher (link bookmarks only).
+</ParamField>
+
+<ParamField body="text" type="string | null">
+  Updated text content (text bookmarks only).
+</ParamField>
+
+**Response — 200**
+
+Returns the updated bookmark record.
+
+```bash
+curl -X PATCH https://try.karakeep.app/api/v1/bookmarks/ieidlxygmwj87oxz5hxttoc8 \
+  -H "Authorization: Bearer <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"archived": true, "note": "Read and archived."}'
+```
+
+---
+
+## DELETE /bookmarks/{bookmarkId}
+
+Permanently delete a bookmark and all its associated data, including tags, highlights, and assets.
+
+<ParamField path="bookmarkId" type="string" required>
+  The unique identifier of the bookmark.
+</ParamField>
+
+**Response — 204**
+
+No content. The bookmark was deleted.
+
+```bash
+curl -X DELETE https://try.karakeep.app/api/v1/bookmarks/ieidlxygmwj87oxz5hxttoc8 \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## POST /bookmarks/{bookmarkId}/tags
+
+Attach one or more tags to a bookmark. Identify each tag by `tagId` or `tagName`. If a tag name is provided and the tag does not exist, it is created automatically.
+
+<ParamField path="bookmarkId" type="string" required>
+  The unique identifier of the bookmark.
+</ParamField>
+
+<ParamField body="tags" type="array" required>
+  Array of tag objects to attach.
+
+  <Expandable title="Tag object fields">
+    <ParamField body="tagId" type="string">
+      The ID of an existing tag.
+    </ParamField>
+    <ParamField body="tagName" type="string">
+      The name of a tag. Created if it does not exist.
+    </ParamField>
+    <ParamField body="attachedBy" type="string" default="human">
+      Who attached the tag. One of `ai` or `human`.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+**Response — 200**
+
+<ResponseField name="attached" type="array">
+  Array of tag IDs that were attached.
+</ResponseField>
+
+```bash
+curl -X POST https://try.karakeep.app/api/v1/bookmarks/ieidlxygmwj87oxz5hxttoc8/tags \
+  -H "Authorization: Bearer <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"tags": [{"tagName": "typescript"}, {"tagName": "learning"}]}'
+```
+
+---
+
+## DELETE /bookmarks/{bookmarkId}/tags
+
+Detach one or more tags from a bookmark.
+
+<ParamField path="bookmarkId" type="string" required>
+  The unique identifier of the bookmark.
+</ParamField>
+
+<ParamField body="tags" type="array" required>
+  Array of tag objects to detach. Each must have either `tagId` or `tagName`.
+</ParamField>
+
+**Response — 200**
+
+<ResponseField name="detached" type="array">
+  Array of tag IDs that were detached.
+</ResponseField>
+
+---
+
+## GET /bookmarks/{bookmarkId}/highlights
+
+Retrieve all text highlights within the specified bookmark.
+
+<ParamField path="bookmarkId" type="string" required>
+  The unique identifier of the bookmark.
+</ParamField>
+
+**Response — 200**
+
+<ResponseField name="highlights" type="array">
+  Array of highlight objects. See the [Highlights API](/api-reference/highlights) for field details.
+</ResponseField>
+
+```bash
+curl https://try.karakeep.app/api/v1/bookmarks/ieidlxygmwj87oxz5hxttoc8/highlights \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## POST /bookmarks/{bookmarkId}/assets
+
+Attach a previously uploaded asset to a bookmark.
+
+<ParamField path="bookmarkId" type="string" required>
+  The unique identifier of the bookmark.
+</ParamField>
+
+<ParamField body="id" type="string" required>
+  The ID of the previously uploaded asset.
+</ParamField>
+
+<ParamField body="assetType" type="string" required>
+  Classification for this asset. One of `linkHtmlContent`, `screenshot`, `pdf`, `assetScreenshot`, `bannerImage`, `fullPageArchive`, `video`, `bookmarkAsset`, `precrawledArchive`, `userUploaded`, `avatar`, or `unknown`.
+</ParamField>
+
+**Response — 201**
+
+<ResponseField name="id" type="string">
+  The asset ID.
+</ResponseField>
+
+<ResponseField name="assetType" type="string">
+  The asset type classification.
+</ResponseField>
+
+<ResponseField name="fileName" type="string | null">
+  Original file name, if available.
+</ResponseField>
+
+---
+
+## Bookmark object
+
+<ResponseField name="id" type="string">
+  Unique bookmark identifier.
+</ResponseField>
+
+<ResponseField name="createdAt" type="string">
+  ISO 8601 creation timestamp.
+</ResponseField>
+
+<ResponseField name="modifiedAt" type="string | null">
+  ISO 8601 last-modified timestamp.
+</ResponseField>
+
+<ResponseField name="title" type="string | null">
+  Display title, or `null` if not set.
+</ResponseField>
+
+<ResponseField name="archived" type="boolean">
+  Whether the bookmark is archived.
+</ResponseField>
+
+<ResponseField name="favourited" type="boolean">
+  Whether the bookmark is marked as a favourite.
+</ResponseField>
+
+<ResponseField name="taggingStatus" type="string | null">
+  AI tagging status. One of `success`, `failure`, `pending`, or `null`.
+</ResponseField>
+
+<ResponseField name="summarizationStatus" type="string | null">
+  AI summarization status. One of `success`, `failure`, `pending`, or `null`.
+</ResponseField>
+
+<ResponseField name="note" type="string | null">
+  Private note attached to the bookmark.
+</ResponseField>
+
+<ResponseField name="summary" type="string | null">
+  AI-generated or manually set summary.
+</ResponseField>
+
+<ResponseField name="source" type="string | null">
+  Where the bookmark was created from — `api`, `web`, `cli`, `mobile`, `extension`, `singlefile`, `rss`, `import`, or `null`.
+</ResponseField>
+
+<ResponseField name="userId" type="string">
+  ID of the user who owns the bookmark.
+</ResponseField>
+
+<ResponseField name="tags" type="array">
+  Tags attached to this bookmark, each with `id`, `name`, and `attachedBy` (`ai` or `human`).
+</ResponseField>
+
+<ResponseField name="content" type="object">
+  Type-specific content. The `type` field discriminates the shape:
+
+  <Expandable title="Link content fields">
+    <ResponseField name="type" type="string">`link`</ResponseField>
+    <ResponseField name="url" type="string">The bookmarked URL.</ResponseField>
+    <ResponseField name="title" type="string | null">Crawled page title.</ResponseField>
+    <ResponseField name="description" type="string | null">Crawled meta description.</ResponseField>
+    <ResponseField name="imageUrl" type="string | null">Open Graph image URL.</ResponseField>
+    <ResponseField name="screenshotAssetId" type="string | null">Asset ID of the page screenshot.</ResponseField>
+    <ResponseField name="crawlStatus" type="string | null">One of `success`, `failure`, `pending`, or `null`.</ResponseField>
+    <ResponseField name="author" type="string | null">Content author.</ResponseField>
+    <ResponseField name="publisher" type="string | null">Publisher name.</ResponseField>
+  </Expandable>
+
+  <Expandable title="Text content fields">
+    <ResponseField name="type" type="string">`text`</ResponseField>
+    <ResponseField name="text" type="string">The plain-text content.</ResponseField>
+    <ResponseField name="sourceUrl" type="string | null">Optional source URL.</ResponseField>
+  </Expandable>
+
+  <Expandable title="Asset content fields">
+    <ResponseField name="type" type="string">`asset`</ResponseField>
+    <ResponseField name="assetType" type="string">One of `image` or `pdf`.</ResponseField>
+    <ResponseField name="assetId" type="string">ID of the associated asset.</ResponseField>
+    <ResponseField name="fileName" type="string | null">Original file name.</ResponseField>
+    <ResponseField name="size" type="number | null">File size in bytes.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="assets" type="array">
+  All assets attached to this bookmark. Each item has `id`, `assetType`, and optional `fileName`.
+</ResponseField>

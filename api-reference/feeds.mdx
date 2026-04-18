@@ -1,0 +1,195 @@
+---
+title: "RSS Feeds API — subscribe and manage RSS feed imports"
+description: "Subscribe to RSS feeds that automatically import new items as bookmarks. Create, update, delete, and manually trigger fetches for feed subscriptions."
+---
+
+The Feeds API lets you manage RSS feed subscriptions. When a feed is enabled, Karakeep periodically fetches it and imports new items as bookmarks. You can also trigger an immediate fetch at any time. All feed endpoints require a Bearer token in the `Authorization` header.
+
+---
+
+## GET /feeds
+
+Retrieve all RSS feed subscriptions for the authenticated user.
+
+**Response — 200**
+
+<ResponseField name="feeds" type="array">
+  Array of [Feed objects](#feed-object).
+</ResponseField>
+
+```bash
+curl https://try.karakeep.app/api/v1/feeds \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## POST /feeds
+
+Create a new RSS feed subscription. The feed will be periodically fetched and matching items will be imported as bookmarks.
+
+<ParamField body="name" type="string" required>
+  Display name for the feed. Between 1 and 100 characters.
+</ParamField>
+
+<ParamField body="url" type="string" required>
+  The RSS feed URL. Maximum 2000 characters, must be a valid URI.
+</ParamField>
+
+<ParamField body="enabled" type="boolean" required>
+  Whether the feed should be actively fetched. Set to `false` to pause it.
+</ParamField>
+
+<ParamField body="importTags" type="boolean" default="false">
+  When `true`, tags embedded in the feed items are imported and attached to the resulting bookmarks.
+</ParamField>
+
+**Response — 201**
+
+Returns the created [Feed object](#feed-object).
+
+<Note>
+  There is a server-configured maximum number of RSS feeds per user. If you exceed it, the server returns `400 Bad Request`.
+</Note>
+
+```bash
+curl -X POST https://try.karakeep.app/api/v1/feeds \
+  -H "Authorization: Bearer <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Hacker News",
+    "url": "https://news.ycombinator.com/rss",
+    "enabled": true,
+    "importTags": false
+  }'
+```
+
+---
+
+## GET /feeds/{feedId}
+
+Retrieve a single RSS feed subscription by its ID.
+
+<ParamField path="feedId" type="string" required>
+  The unique identifier of the feed.
+</ParamField>
+
+**Response — 200**
+
+Returns the [Feed object](#feed-object).
+
+```bash
+curl https://try.karakeep.app/api/v1/feeds/ieidlxygmwj87oxz5hxttoc8 \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## PATCH /feeds/{feedId}
+
+Update an RSS feed subscription. Only the fields you provide are changed.
+
+<ParamField path="feedId" type="string" required>
+  The unique identifier of the feed.
+</ParamField>
+
+<ParamField body="name" type="string">
+  Updated display name. Between 1 and 100 characters.
+</ParamField>
+
+<ParamField body="url" type="string">
+  Updated feed URL. Maximum 2000 characters.
+</ParamField>
+
+<ParamField body="enabled" type="boolean">
+  Enable or disable the feed.
+</ParamField>
+
+<ParamField body="importTags" type="boolean">
+  Whether to import tags from feed items.
+</ParamField>
+
+**Response — 200**
+
+Returns the updated [Feed object](#feed-object).
+
+```bash
+curl -X PATCH https://try.karakeep.app/api/v1/feeds/ieidlxygmwj87oxz5hxttoc8 \
+  -H "Authorization: Bearer <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"enabled": false}'
+```
+
+---
+
+## DELETE /feeds/{feedId}
+
+Delete an RSS feed subscription. Previously imported bookmarks are not affected.
+
+<ParamField path="feedId" type="string" required>
+  The unique identifier of the feed.
+</ParamField>
+
+**Response — 204**
+
+No content. The feed subscription was deleted.
+
+```bash
+curl -X DELETE https://try.karakeep.app/api/v1/feeds/ieidlxygmwj87oxz5hxttoc8 \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## POST /feeds/{feedId}/fetch
+
+Trigger an immediate fetch of the RSS feed. The fetch is enqueued and processed asynchronously — new bookmarks will appear once the worker picks up the job.
+
+<ParamField path="feedId" type="string" required>
+  The unique identifier of the feed.
+</ParamField>
+
+**Response — 204**
+
+No content. The fetch has been enqueued.
+
+```bash
+curl -X POST https://try.karakeep.app/api/v1/feeds/ieidlxygmwj87oxz5hxttoc8/fetch \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## Feed object
+
+<ResponseField name="id" type="string">
+  Unique feed identifier.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Display name of the feed subscription.
+</ResponseField>
+
+<ResponseField name="url" type="string">
+  The RSS feed URL.
+</ResponseField>
+
+<ResponseField name="enabled" type="boolean">
+  Whether the feed is actively being fetched.
+</ResponseField>
+
+<ResponseField name="importTags" type="boolean">
+  Whether tags from feed items are imported.
+</ResponseField>
+
+<ResponseField name="lastFetchedStatus" type="string | null">
+  Status of the most recent fetch attempt. One of `success`, `failure`, `pending`, or `null` if the feed has never been fetched.
+</ResponseField>
+
+<ResponseField name="lastFetchedAt" type="string | null">
+  ISO 8601 timestamp of the last fetch attempt, or `null` if never fetched.
+</ResponseField>
+
+<ResponseField name="lastSuccessfulFetchAt" type="string | null">
+  ISO 8601 timestamp of the last successful fetch, or `null` if the feed has never been fetched successfully.
+</ResponseField>

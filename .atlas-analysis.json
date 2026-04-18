@@ -1,0 +1,125 @@
+{
+  "projectType": "saas",
+  "projectName": "Karakeep",
+  "projectDescription": "A self-hostable bookmark-everything app with AI-powered automatic tagging, full-text search, and support for links, notes, images, and PDFs.",
+  "theme": "almond",
+  "primaryColor": "#040404",
+  "lightColor": null,
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Installation",
+            "pages": [
+              "installation/docker",
+              "installation/kubernetes",
+              "installation/other-platforms"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/environment-variables",
+              "configuration/ai-providers",
+              "configuration/storage",
+              "configuration/authentication"
+            ]
+          },
+          {
+            "group": "Using Karakeep",
+            "pages": [
+              "using-karakeep/bookmarks",
+              "using-karakeep/lists-and-tags",
+              "using-karakeep/search",
+              "using-karakeep/import",
+              "using-karakeep/automation"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "integrations/browser-extension",
+              "integrations/mobile-apps",
+              "integrations/cli",
+              "integrations/mcp",
+              "integrations/rss-feeds"
+            ]
+          },
+          {
+            "group": "Administration",
+            "pages": [
+              "administration/security",
+              "administration/troubleshooting",
+              "administration/migration",
+              "administration/faq"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api-reference/overview"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api-reference/bookmarks",
+              "api-reference/lists",
+              "api-reference/tags",
+              "api-reference/highlights",
+              "api-reference/feeds",
+              "api-reference/assets"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Bookmark links, notes, images and PDFs with automatic metadata fetching",
+    "AI-powered automatic tagging and summarization (OpenAI or local Ollama)",
+    "Full-text search with a powerful query language",
+    "Lists (manual and smart/query-based) with collaboration support",
+    "Browser extensions for Chrome and Firefox plus iOS and Android apps",
+    "Full page archival to protect against link rot",
+    "RSS feed ingestion to auto-import bookmarks from subscriptions",
+    "REST API, CLI, and MCP server for programmatic access",
+    "SSO support via OIDC-compliant OAuth providers",
+    "Rule-based engine for automated tagging, favoriting, and routing",
+    "OCR for text extraction from images",
+    "Self-hosting first with Docker, Kubernetes, and bare-metal support"
+  ],
+  "publicApiSurface": [
+    "GET /api/v1/bookmarks — list all bookmarks",
+    "POST /api/v1/bookmarks — create a bookmark (link, text, or asset)",
+    "GET /api/v1/bookmarks/{bookmarkId} — get a single bookmark",
+    "PATCH /api/v1/bookmarks/{bookmarkId} — update a bookmark",
+    "DELETE /api/v1/bookmarks/{bookmarkId} — delete a bookmark",
+    "GET /api/v1/lists — list all lists",
+    "POST /api/v1/lists — create a list",
+    "GET /api/v1/tags — list all tags",
+    "POST /api/v1/tags — create a tag",
+    "GET /api/v1/highlights — list highlights",
+    "POST /api/v1/highlights — create a highlight",
+    "GET /api/v1/feeds — list RSS feeds",
+    "POST /api/v1/feeds — create an RSS feed subscription",
+    "GET /api/v1/assets/{assetId} — retrieve an asset",
+    "POST /api/v1/assets — upload an asset",
+    "GET /api/v1/users/me — get current user info"
+  ]
+}

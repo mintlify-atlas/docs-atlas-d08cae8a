@@ -1,0 +1,53 @@
+---
+title: "Save bookmarks on the go with Karakeep mobile apps"
+description: "Install the official Karakeep apps for iPhone, iPad, and Android to browse your library and save links from any app using the native share sheet."
+---
+
+Karakeep's mobile apps bring your bookmark library to your phone and tablet. You can browse, search, and read saved content offline, and share links from any app directly into Karakeep using the native share sheet.
+
+## Download the app
+
+<CardGroup cols={2}>
+  <Card title="iOS app" icon="apple" href="https://apps.apple.com/us/app/karakeep-app/id6479258022">
+    Available for iPhone and iPad on the App Store.
+  </Card>
+  <Card title="Android app" icon="android" href="https://play.google.com/store/apps/details?id=app.hoarder.hoardermobile">
+    Available for Android phones and tablets on Google Play.
+  </Card>
+</CardGroup>
+
+## Connect to your self-hosted instance
+
+The app ships ready to connect to any self-hosted Karakeep server. You will need your server's URL and an API key.
+
+<Steps>
+  <Step title="Create an API key">
+    In your Karakeep web app, go to **Settings → API Keys**, create a new key, and copy it.
+  </Step>
+  <Step title="Open the app and go to settings">
+    Launch the Karakeep app on your device. On the login or settings screen, locate the **Server URL** field.
+  </Step>
+  <Step title="Enter your server address">
+    Type or paste the full URL of your Karakeep instance, including the scheme — for example, `https://karakeep.example.com`.
+  </Step>
+  <Step title="Enter your API key">
+    Paste the API key you copied into the **API key** field and confirm.
+  </Step>
+  <Step title="Sign in">
+    Complete sign-in with your Karakeep credentials. Your bookmarks will sync automatically.
+  </Step>
+</Steps>
+
+<Note>
+  Make sure your server is reachable from your mobile device. If you are running Karakeep on a local network, your phone must be on the same network or connected via VPN.
+</Note>
+
+## Saving from other apps
+
+Both the iOS and Android apps register themselves as a share target, so you can send links to Karakeep from any app that supports sharing.
+
+**On iOS**, tap the share button in any app (such as Safari, Reeder, or Pocket), scroll through the share sheet, and tap **Karakeep**.
+
+**On Android**, tap the share button in any app, then select **Karakeep** from the list of apps.
+
+The link is added to your Karakeep library immediately, and AI tagging and content extraction run in the background as usual.

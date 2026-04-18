@@ -1,0 +1,243 @@
+---
+title: "Configure AI providers for tagging and summarization"
+description: "Set up OpenAI, Ollama, or any OpenAI-compatible provider to enable automatic AI tagging, summarization, and image analysis for your bookmarks."
+---
+
+Karakeep can automatically generate tags and summaries for every bookmark you save using a large language model. To enable AI features, configure either an OpenAI API key or an Ollama instance. If neither is set, bookmarks are saved without AI enrichment and you can add tags manually. The full variable reference is available in [environment variables](/configuration/environment-variables).
+
+<Note>
+  AI tagging and summarization run as background jobs. Bookmarks are saved immediately and enriched asynchronously — you will see tags appear shortly after saving, not instantly.
+</Note>
+
+## Choosing a provider
+
+<Tabs>
+  <Tab title="OpenAI">
+    The fastest way to get started is with OpenAI. Set your API key and Karakeep uses `gpt-4.1-mini` for text and `gpt-4o-mini` for images by default.
+
+    ```bash .env
+    OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+    # Optional: override the default models
+    # INFERENCE_TEXT_MODEL=gpt-4.1-mini
+    # INFERENCE_IMAGE_MODEL=gpt-4o-mini
+    ```
+
+    <Tip>
+      `gpt-4.1-mini` offers a good balance of tag quality and cost. If you need higher accuracy, try `gpt-4.1`. For pure cost savings, `gpt-4o-mini` works well for text tagging too.
+    </Tip>
+
+    **Cost considerations**
+
+    - Each bookmark consumes roughly `INFERENCE_CONTEXT_LENGTH` input tokens plus `INFERENCE_MAX_OUTPUT_TOKENS` output tokens.
+    - The default context length is `2048` tokens. Raising it improves tag quality for long articles but increases cost proportionally.
+    - Automatic summarization (`INFERENCE_ENABLE_AUTO_SUMMARIZATION`) is disabled by default. Enable it only if you need it, as it roughly doubles inference cost per bookmark.
+    - Use `OPENAI_SERVICE_TIER=flex` to reduce costs in exchange for slower response times.
+
+    **Using GPT-5 or o-series models**
+
+    These models require the newer `max_completion_tokens` parameter instead of the deprecated `max_tokens`:
+
+    ```bash .env
+    OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+    INFERENCE_TEXT_MODEL=o4-mini
+    INFERENCE_IMAGE_MODEL=o4-mini
+    INFERENCE_USE_MAX_COMPLETION_TOKENS=true
+    ```
+  </Tab>
+
+  <Tab title="Ollama">
+    [Ollama](https://ollama.com/) lets you run models locally without sending data to a third party. Karakeep supports two connection methods.
+
+    **Option 1: OpenAI-compatible API (recommended)**
+
+    This is more reliable across different models because Ollama handles chat message formatting automatically:
+
+    ```bash .env
+    OPENAI_API_KEY=ollama
+    OPENAI_BASE_URL=http://ollama.mylab.com:11434/v1
+
+    # Pull these models in Ollama first
+    INFERENCE_TEXT_MODEL=gemma3
+    INFERENCE_IMAGE_MODEL=llava
+    ```
+
+    **Option 2: Native Ollama API**
+
+    Use the native API when you specifically want to use Ollama's own endpoint:
+
+    ```bash .env
+    # Do NOT set OPENAI_API_KEY — it takes precedence
+    OLLAMA_BASE_URL=http://ollama.mylab.com:11434
+
+    INFERENCE_TEXT_MODEL=gemma3
+    INFERENCE_IMAGE_MODEL=llava
+
+    # If your model does not support structured output:
+    # INFERENCE_OUTPUT_SCHEMA=plain
+    ```
+
+    <Tip>
+      If you experience formatting issues with certain models, switch to the OpenAI-compatible endpoint. Some models (especially those requiring specific chat templates) behave more reliably via `/v1`.
+    </Tip>
+
+    **Model recommendations**
+
+    - **Text tagging**: `gemma3`, `llama3.2`, `mistral` — any instruction-following model works well.
+    - **Image analysis**: `llava` or another vision-capable model. The image model must support Ollama's vision API.
+    - Pull models before starting Karakeep: `ollama pull gemma3 && ollama pull llava`.
+
+    **Container networking**
+
+    Karakeep workers run inside a container and cannot reach `localhost` on the host. Use your host's LAN IP or a Docker network hostname:
+
+    ```bash .env
+    OLLAMA_BASE_URL=http://192.168.1.100:11434
+    # or, if on the same Docker network:
+    OLLAMA_BASE_URL=http://ollama:11434
+    ```
+
+    **Keeping models in memory**
+
+    By default, Ollama unloads models after a short idle period. Set `OLLAMA_KEEP_ALIVE` to keep the model resident:
+
+    ```bash .env
+    OLLAMA_KEEP_ALIVE=30m   # keep loaded for 30 minutes after last request
+    # OLLAMA_KEEP_ALIVE=-1  # keep loaded indefinitely
+    # OLLAMA_KEEP_ALIVE=0   # unload immediately after each request
+    ```
+  </Tab>
+
+  <Tab title="Other providers">
+    Any OpenAI-compatible API can be used by setting `OPENAI_BASE_URL`. Set `OPENAI_API_KEY` to your provider's API key and `OPENAI_BASE_URL` to the provider's base URL.
+
+    **Gemini (Google AI Studio)**
+
+    ```bash .env
+    OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta
+    OPENAI_API_KEY=YOUR_GOOGLE_AI_STUDIO_KEY
+    INFERENCE_TEXT_MODEL=gemini-2.5-flash-lite
+    INFERENCE_IMAGE_MODEL=gemini-2.5-flash-lite
+    ```
+
+    **OpenRouter**
+
+    ```bash .env
+    OPENAI_BASE_URL=https://openrouter.ai/api/v1
+    OPENAI_API_KEY=YOUR_OPENROUTER_KEY
+    INFERENCE_TEXT_MODEL=meta-llama/llama-4-scout
+    INFERENCE_IMAGE_MODEL=meta-llama/llama-4-scout
+    ```
+
+    **Perplexity**
+
+    ```bash .env
+    OPENAI_BASE_URL=https://api.perplexity.ai
+    OPENAI_API_KEY=YOUR_PERPLEXITY_KEY
+    INFERENCE_TEXT_MODEL=sonar-pro
+    INFERENCE_IMAGE_MODEL=sonar-pro
+    ```
+
+    **Azure OpenAI**
+
+    ```bash .env
+    # Deployed via Azure AI Foundry:
+    OPENAI_BASE_URL=https://{your-azure-ai-foundry-resource-name}.cognitiveservices.azure.com/openai/v1/
+
+    # Or via Azure OpenAI Service:
+    # OPENAI_BASE_URL=https://{your-azure-openai-resource-name}.openai.azure.com/openai/v1/
+
+    OPENAI_API_KEY=YOUR_AZURE_API_KEY
+    INFERENCE_TEXT_MODEL=YOUR_DEPLOYMENT_NAME
+    INFERENCE_IMAGE_MODEL=YOUR_DEPLOYMENT_NAME
+    ```
+
+    <Warning>
+      On Azure, `INFERENCE_TEXT_MODEL` and `INFERENCE_IMAGE_MODEL` must be set to your **deployment name**, not the underlying model name. These are set when you deploy a model in the Azure portal or AI Foundry.
+    </Warning>
+
+    **Cloudflare Workers AI**
+
+    ```bash .env
+    OPENAI_BASE_URL=https://api.cloudflare.com/client/v4/accounts/{your-account-id}/ai/v1
+    OPENAI_API_KEY=YOUR_CLOUDFLARE_WORKERS_AI_TOKEN
+    INFERENCE_TEXT_MODEL=@cf/meta/llama-3.1-8b-instruct-fast
+    INFERENCE_IMAGE_MODEL=@cf/meta/llama-3.2-11b-vision-instruct
+    INFERENCE_OUTPUT_SCHEMA=json
+    ```
+  </Tab>
+</Tabs>
+
+## Tuning context length
+
+The `INFERENCE_CONTEXT_LENGTH` variable controls how many tokens from each bookmark's content are sent to the model. The default of `2048` is conservative to keep costs low.
+
+```bash .env
+# Default — conservative, lower cost
+INFERENCE_CONTEXT_LENGTH=2048
+
+# Recommended for better tag quality on long articles
+INFERENCE_CONTEXT_LENGTH=8192
+
+# High quality — check your model's maximum context window first
+INFERENCE_CONTEXT_LENGTH=32768
+```
+
+<Note>
+  Content is truncated to fit within the configured context length. Setting a value larger than what the model supports will cause inference errors. Check the model's documentation for its maximum context window.
+</Note>
+
+Similarly, `INFERENCE_MAX_OUTPUT_TOKENS` limits the length of AI-generated responses:
+
+```bash .env
+INFERENCE_MAX_OUTPUT_TOKENS=2048   # default
+```
+
+## Enabling and disabling features
+
+Auto-tagging is on by default. Auto-summarization is off. Toggle each independently:
+
+```bash .env
+INFERENCE_ENABLE_AUTO_TAGGING=true       # default: true
+INFERENCE_ENABLE_AUTO_SUMMARIZATION=true # default: false
+```
+
+Disabling auto-tagging keeps the inference worker running but skips tag generation — useful if you only want summarization or embeddings.
+
+## Output schema
+
+Some models do not support structured output mode. Use `INFERENCE_OUTPUT_SCHEMA` to adjust:
+
+```bash .env
+# Preferred — uses JSON schema enforcement (default)
+INFERENCE_OUTPUT_SCHEMA=structured
+
+# Use if your model supports JSON mode but not structured output
+INFERENCE_OUTPUT_SCHEMA=json
+
+# Use if your model supports neither structured output nor JSON mode
+INFERENCE_OUTPUT_SCHEMA=plain
+```
+
+<Note>
+  `plain` mode relies on the model formatting its output correctly without enforcement. Tag quality may be lower. Try `json` first before falling back to `plain`.
+</Note>
+
+## Custom prompt instructions
+
+You can append your own instructions to the tagging prompt without changing any environment variables. Go to **User Settings → AI Settings** and enter your additional prompt text.
+
+Use these placeholders in your custom instructions — they are substituted at inference time:
+
+| Placeholder | Replaced with |
+|---|---|
+| `$tags` | All tags on the bookmark (AI and human) |
+| `$aiTags` | Only AI-generated tags |
+| `$userTags` | Only human-created tags |
+
+Example custom instruction:
+
+```text
+Always include at least one tag from: $userTags.
+Focus on technical topics and avoid generic tags like "article" or "web".
+```

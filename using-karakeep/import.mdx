@@ -1,0 +1,109 @@
+---
+title: "Import your existing bookmarks into Karakeep easily"
+description: "Migrate your existing bookmarks from Chrome, Firefox, Pocket, or Omnivore, or bulk-import URLs from a text file using the Karakeep CLI."
+---
+
+Karakeep can import bookmarks from the most common bookmark managers and browsers. Titles, tags, and addition dates are preserved during import, and all imported bookmarks are automatically grouped into a dedicated list so you can find them easily after the migration.
+
+<Note>
+  All URLs in the import file are added automatically — you cannot selectively choose which bookmarks to import. Review your export file before importing if you want to exclude specific items.
+</Note>
+
+<Tabs>
+  <Tab title="Chrome">
+    Chrome exports bookmarks in the standard Netscape HTML format, which Karakeep supports directly.
+
+    <Steps>
+      <Step title="Export from Chrome">
+        Open Chrome and navigate to `chrome://bookmarks`. Click the three-dot menu in the top-right corner of the Bookmark Manager and choose **Export bookmarks**. Chrome saves an HTML file to your downloads folder.
+      </Step>
+      <Step title="Import into Karakeep">
+        In Karakeep, go to **Settings** and click **Import Bookmarks from HTML file**. Select the HTML file you just downloaded.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Firefox">
+    Firefox also exports to the Netscape HTML format.
+
+    <Steps>
+      <Step title="Open the Bookmarks Library">
+        Click the Firefox menu button (☰) in the top-right corner, then navigate to **Bookmarks > Manage bookmarks**, or press `Ctrl+Shift+O` (Windows/Linux) or `Cmd+Shift+O` (macOS).
+      </Step>
+      <Step title="Export to HTML">
+        In the Bookmarks Library window, click **Import and Backup** at the top of the toolbar, then select **Export Bookmarks to HTML...**. Save the file to a location you can find.
+      </Step>
+      <Step title="Import into Karakeep">
+        In Karakeep, go to **Settings** and click **Import Bookmarks from HTML file**. Select the exported HTML file.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Pocket">
+    Pocket exports bookmarks as a CSV file.
+
+    <Steps>
+      <Step title="Request your export">
+        Go to [getpocket.com/export](https://getpocket.com/export) and follow the on-screen instructions to request your export. Pocket emails you a zip file containing your bookmarks within a few minutes.
+      </Step>
+      <Step title="Extract the CSV">
+        Unzip the file. Inside you will find a CSV file containing all your saved items.
+      </Step>
+      <Step title="Import into Karakeep">
+        In Karakeep, go to **Settings** and click **Import Bookmarks from Pocket export**. Select the CSV file.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Omnivore">
+    Omnivore exports your library as a collection of JSON files.
+
+    <Steps>
+      <Step title="Export from Omnivore">
+        Follow [Omnivore's export documentation](https://docs.omnivore.app/using/exporting.html) to download your data. You will receive a zip archive.
+      </Step>
+      <Step title="Extract the archive">
+        Unzip the file. Inside you will find many JSON files named in the pattern `metadata_*.json` — one per exported page.
+      </Step>
+      <Step title="Merge the JSON files (optional)">
+        You can import each JSON file individually, or merge them all into a single file first. To merge, open a terminal in the unzipped directory and run:
+
+        ```bash
+        jq -r '.[]' metadata_*.json | jq -s > omnivore.json
+        ```
+
+        This requires [jq](https://github.com/jqlang/jq) to be installed. The resulting `omnivore.json` file can be imported in one step.
+      </Step>
+      <Step title="Import into Karakeep">
+        In Karakeep, go to **Settings** and select the JSON import option. Choose either the individual `metadata_*.json` files or the merged `omnivore.json`.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="CLI (bulk URLs)">
+    If you have bookmarks in a plain text file — one URL per line — you can bulk-import them using the Karakeep CLI.
+
+    <Warning>
+      CLI import requires some technical knowledge and shell access. If you run into trouble, ask for help in [GitHub Discussions](https://github.com/karakeep-app/karakeep/discussions) or on Discord.
+    </Warning>
+
+    <Steps>
+      <Step title="Prepare your URL list">
+        Create a plain text file called `all_links.txt` with one URL per line. You can export URLs from almost any source using standard command-line tools.
+      </Step>
+      <Step title="Run the import loop">
+        Use the following shell script to iterate over each line and add it as a bookmark:
+
+        ```bash
+        while IFS= read -r url; do
+            karakeep --api-key "<KEY>" --server-addr "<SERVER_ADDR>" bookmarks add --link "$url"
+        done < all_links.txt
+        ```
+
+        Replace `<KEY>` with your API key and `<SERVER_ADDR>` with your Karakeep server URL.
+      </Step>
+    </Steps>
+
+    See the [CLI integration guide](/integrations/cli) for installation instructions and full command reference.
+  </Tab>
+</Tabs>
+
+<Warning>
+  Large imports — especially from Pocket or Omnivore libraries with thousands of items — can take considerable time to crawl and index. Karakeep processes crawl jobs asynchronously in the background, so imported bookmarks may not have full metadata immediately after the import completes.
+</Warning>

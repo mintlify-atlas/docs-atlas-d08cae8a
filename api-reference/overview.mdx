@@ -1,0 +1,109 @@
+---
+title: "Karakeep REST API — overview, auth, and pagination"
+description: "Complete reference for the Karakeep REST API — covers the base URL, Bearer token authentication, cursor-based pagination, and rate limiting."
+---
+
+The Karakeep REST API lets you create, read, update, and delete bookmarks, lists, tags, highlights, feeds, and assets programmatically. All responses are JSON. The API follows REST conventions and uses HTTP status codes to indicate success or failure.
+
+## Base URL
+
+```
+{address}/api/v1
+```
+
+The `address` variable defaults to `https://try.karakeep.app`. For self-hosted instances, replace it with your server's address — for example, `https://karakeep.example.com/api/v1`.
+
+## Authentication
+
+Every endpoint requires a Bearer token in the `Authorization` header.
+
+```bash
+Authorization: Bearer <your-api-key>
+```
+
+To generate an API key, open the Karakeep web UI and navigate to **Settings > API Keys**. You can create multiple keys and revoke them individually.
+
+```bash
+curl https://try.karakeep.app/api/v1/bookmarks \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+A missing, invalid, or expired token returns `401 Unauthorized`.
+
+## Pagination
+
+List endpoints use cursor-based pagination. Pass `cursor` and `limit` as query parameters. The response includes a `nextCursor` field — use it as the `cursor` parameter in your next request. When `nextCursor` is `null`, you have reached the last page.
+
+```bash
+# First page
+curl "https://try.karakeep.app/api/v1/bookmarks?limit=20" \
+  -H "Authorization: Bearer <your-api-key>"
+
+# Next page
+curl "https://try.karakeep.app/api/v1/bookmarks?limit=20&cursor=<nextCursor>" \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+## Rate limiting
+
+When `RATE_LIMITING_ENABLED` is set on the server, the API enforces per-IP request limits. Exceeding the limit returns `429 Too Many Requests` with a message indicating how many seconds to wait before retrying.
+
+<Warning>
+  Rate limiting is configured by the server operator. On self-hosted instances it may be disabled. On the public demo instance at `try.karakeep.app`, limits are enforced.
+</Warning>
+
+## Endpoints
+
+<CardGroup cols={2}>
+  <Card title="Bookmarks" icon="bookmark" href="/api-reference/bookmarks">
+    Create, retrieve, update, delete, and search bookmarks. Manage tags, highlights, and assets attached to a bookmark.
+  </Card>
+  <Card title="Lists" icon="list" href="/api-reference/lists">
+    Organize bookmarks into manual or smart lists. Add and remove bookmarks from lists.
+  </Card>
+  <Card title="Tags" icon="tag" href="/api-reference/tags">
+    Create and manage tags. List all bookmarks that carry a specific tag.
+  </Card>
+  <Card title="Highlights" icon="highlighter" href="/api-reference/highlights">
+    Create text highlights with color coding and notes on bookmark content.
+  </Card>
+  <Card title="RSS Feeds" icon="rss" href="/api-reference/feeds">
+    Subscribe to RSS feeds that automatically import new items as bookmarks.
+  </Card>
+  <Card title="Assets" icon="file" href="/api-reference/assets">
+    Upload and retrieve binary files — images, PDFs, and screenshots — associated with bookmarks.
+  </Card>
+</CardGroup>
+
+## User endpoint
+
+### GET /users/me
+
+Returns profile information for the currently authenticated user.
+
+```bash
+curl https://try.karakeep.app/api/v1/users/me \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+**Response — 200**
+
+<ResponseField name="id" type="string">
+  Unique identifier of the authenticated user.
+</ResponseField>
+
+<ResponseField name="name" type="string | null">
+  Display name of the user.
+</ResponseField>
+
+<ResponseField name="email" type="string | null">
+  Email address of the user.
+</ResponseField>
+
+<ResponseField name="image" type="string | null">
+  URL of the user's avatar image, if set.
+</ResponseField>
+
+<ResponseField name="localUser" type="boolean">
+  `true` if the user has a local password-based account, `false` if they signed in via OAuth only.
+</ResponseField>

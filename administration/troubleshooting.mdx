@@ -1,0 +1,163 @@
+---
+title: "Troubleshoot Karakeep search, AI, and crawl issues"
+description: "Step-by-step solutions for the most frequent Karakeep problems, including search errors, AI tagging failures, missing screenshots, and database issues."
+---
+
+Most Karakeep issues are caused by misconfigured environment variables or containers that were not restarted after a configuration change. Start by checking the container logs with `docker compose logs -f <service>`, then look for the relevant section below.
+
+<AccordionGroup>
+  <Accordion title="Search is not working">
+    Full-text search in Karakeep is powered by [Meilisearch](https://www.meilisearch.com/). If search returns no results or throws an error, the most likely causes are:
+
+    - `MEILI_ADDR` is not set, is set to the wrong address, or the Meilisearch container is not running.
+    - The bookmarks have never been indexed. Go to **Admin Settings > Background Jobs** and click **Reindex All Bookmarks**.
+
+    Verify that the Meilisearch container is healthy:
+
+    ```bash
+    docker compose ps
+    docker compose logs meilisearch
+    ```
+
+    Once `MEILI_ADDR` is correctly set (e.g. `http://meilisearch:7700`), restart the stack and trigger a reindex from the admin panel.
+  </Accordion>
+
+  <Accordion title="AI tagging is not working (OpenAI)">
+    Check the worker logs for clues:
+
+    ```bash
+    docker compose logs karakeep
+    ```
+
+    Common causes:
+
+    - **Typo in `OPENAI_API_KEY`** — the logs will say something like "skipping inference as it's not configured". Double-check the variable name and value.
+    - **Stack not restarted** — environment variable changes require a `docker compose up -d` to take effect.
+    - **Insufficient credits** — OpenAI requires a pre-charged balance. A log message like "insufficient funds" confirms this. Add credits at [platform.openai.com](https://platform.openai.com).
+  </Accordion>
+
+  <Accordion title="AI tagging is not working (Ollama)">
+    Check the worker logs:
+
+    ```bash
+    docker compose logs karakeep
+    ```
+
+    Common causes:
+
+    - **Typo in `OLLAMA_BASE_URL`** — logs will say "skipping inference as it's not configured".
+    - **Stack not restarted** — run `docker compose up -d` after changing environment variables.
+    - **Wrong model name** — if you did not set `INFERENCE_TEXT_MODEL`, Karakeep will try to use a GPT model name against Ollama, which will fail. Set it to a model you have pulled in Ollama (e.g. `llama3`).
+    - **Ollama not reachable** — the Karakeep container cannot connect to the Ollama server. Check that both are on the same Docker network. Do not use `localhost` as the `OLLAMA_BASE_URL`; `localhost` inside a container refers to the container itself, not the Docker host. Use the host's Docker network address (e.g. `http://host.docker.internal:11434` on Docker Desktop, or the bridge IP on Linux).
+  </Accordion>
+
+  <Accordion title="Screenshots or images are missing">
+    Screenshots are captured by the headless browser container. If screenshots are blank or missing entirely:
+
+    - Verify that the Chrome/browser container is running: `docker compose ps`
+    - Check that `BROWSER_WEB_URL` is set to the correct address (e.g. `http://chrome:9222`). If you renamed the browser container, update this variable to match.
+    - Check browser container logs for errors: `docker compose logs chrome`
+  </Accordion>
+
+  <Accordion title="Crawling is not working">
+    If bookmark crawling fails or hangs:
+
+    - Check that `BROWSER_WEB_URL` matches the name of your browser container. If you changed the container name, update the variable accordingly.
+    - Review container logs for timeout or network errors: `docker compose logs karakeep`
+    - If your network requires a proxy, configure it in the browser container's environment.
+  </Accordion>
+
+  <Accordion title="Meilisearch version upgrade issues">
+    Karakeep pins a specific Meilisearch version (`1.41.0`). Upgrading Meilisearch without following the migration process will cause an error like:
+
+    > Your database version (x.x.x) is incompatible with your current engine version (x.x.x).
+
+    To recover, clear the Meilisearch data directory and reindex:
+
+    <Steps>
+      <Step title="Stop Meilisearch">
+        ```bash
+        docker compose stop meilisearch
+        ```
+      </Step>
+      <Step title="Remove the old data">
+        Inside the volume mounted at `/meili_data`, delete or rename the `data.ms` folder. Do not delete the volume itself.
+      </Step>
+      <Step title="Start Meilisearch">
+        ```bash
+        docker compose up -d meilisearch
+        ```
+      </Step>
+      <Step title="Reindex bookmarks">
+        Log in to Karakeep as an administrator and go to **Admin Settings > Background Jobs**, then click **Reindex All Bookmarks**.
+      </Step>
+    </Steps>
+
+    For further guidance, see the [official Meilisearch migration docs](https://www.meilisearch.com/docs/learn/update_and_migration/updating).
+  </Accordion>
+
+  <Accordion title="Login or authentication issues">
+    **Forgot password (non-admin user)**
+
+    Contact an administrator. They can reset your password from **Admin Settings > Users List > Actions > Reset Password**.
+
+    **Forgot password (administrator)**
+
+    You must reset the password directly in the SQLite database:
+
+    <Steps>
+      <Step title="Install a SQLite client">
+        On Linux: `apt-get install sqlite3`. On Windows, use a GUI tool such as DBeaver.
+      </Step>
+      <Step title="Shut down Karakeep">
+        ```bash
+        docker compose down
+        ```
+      </Step>
+      <Step title="Connect to the database">
+        The database file is `db.db` inside your `DATA_DIR`. Run:
+
+        ```bash
+        sqlite3 /path/to/data/db.db
+        ```
+      </Step>
+      <Step title="Reset the password">
+        ```sql
+        UPDATE user
+        SET password='$2a$10$5u40XUq/cD/TmLdCOyZ82ePENE6hpkbodJhsp7.e/BgZssUO5DDTa', salt=''
+        WHERE email='your@email.com';
+        ```
+
+        This sets your password to `adminadmin`.
+      </Step>
+      <Step title="Restart and change your password">
+        Start the stack again, log in with `adminadmin`, then change the password in **User Settings**.
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="Database errors (no such table: user)">
+    This error means the database was not initialized, usually because:
+
+    - **`DATA_DIR` was wiped or changed** — if this was intentional, restart the container so it can reinitialize. If not, restore your backup.
+    - **`DATA_DIR` is not configured** — if you are not using the default `docker-compose.yml`, make sure `DATA_DIR` is explicitly set. Without it, the database may be created in a different location than the one the service reads from.
+  </Accordion>
+
+  <Accordion title="Viewing container logs">
+    To see what a service is doing or why it is failing, use:
+
+    ```bash
+    # Follow logs for the main app container
+    docker compose logs -f karakeep
+
+    # Follow logs for a specific service
+    docker compose logs -f meilisearch
+    docker compose logs -f chrome
+
+    # Show the last 100 lines
+    docker compose logs --tail=100 karakeep
+    ```
+
+    Log output usually contains the exact error message and the name of the misconfigured variable.
+  </Accordion>
+</AccordionGroup>

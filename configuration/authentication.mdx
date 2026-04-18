@@ -1,0 +1,137 @@
+---
+title: "Set up authentication and manage Karakeep accounts"
+description: "Configure local accounts, OAuth/SSO via OIDC, email verification, and user registration controls to secure your Karakeep instance."
+---
+
+Karakeep supports two authentication methods: local accounts backed by its SQLite database, and OAuth 2.0 / OIDC single sign-on. Both can be active at the same time, or you can disable local authentication entirely and require all users to sign in through your identity provider. All authentication variables apply to the `web` container.
+
+## Local accounts
+
+By default, anyone who can reach your Karakeep instance can create an account. Use the following variables to lock this down.
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `DISABLE_SIGNUPS` | No | `false` | Prevent new user registrations. Existing accounts continue to work; the sign-up button is hidden in the UI. |
+| `DISABLE_PASSWORD_AUTH` | No | `false` | Disable local username/password authentication entirely. Only OAuth sign-in is available when enabled. |
+| `EMAIL_VERIFICATION_REQUIRED` | No | `false` | Require users to verify their email address before they can use their account. SMTP must be configured when this is enabled — see [SMTP configuration](/configuration/environment-variables#smtp). |
+
+<Note>
+  To run a closed, invite-only instance, set `DISABLE_SIGNUPS=true`. You can then create accounts manually from the admin panel.
+</Note>
+
+## OAuth / OIDC single sign-on
+
+Karakeep supports any OIDC-compliant OAuth 2.0 provider. Common choices include Authentik, Keycloak, Authelia, Google, GitHub, and Okta.
+
+<Note>
+  Only OIDC-compliant providers are supported. The provider must expose an OpenID Connect discovery endpoint (`.well-known/openid-configuration`). Consult your provider's documentation for this URL.
+</Note>
+
+### Step-by-step setup
+
+<Steps>
+  <Step title="Create an OAuth application at your provider">
+    In your identity provider's admin interface, create a new OAuth 2.0 / OIDC application. Note the **Client ID** and **Client Secret** it generates.
+  </Step>
+
+  <Step title="Set the allowed redirect URL">
+    Configure the redirect (callback) URL in your provider to:
+
+    ```text
+    <KARAKEEP_ADDRESS>/api/auth/callback/custom
+    ```
+
+    Replace `<KARAKEEP_ADDRESS>` with the value you set for `NEXTAUTH_URL`. For example:
+
+    ```text
+    https://karakeep.example.com/api/auth/callback/custom
+    ```
+  </Step>
+
+  <Step title="Set environment variables">
+    Add the following to your Karakeep environment:
+
+    ```bash .env
+    OAUTH_WELLKNOWN_URL=https://sso.example.com/.well-known/openid-configuration
+    OAUTH_CLIENT_ID=your-client-id
+    OAUTH_CLIENT_SECRET=your-client-secret
+    ```
+
+    Optionally customize the sign-in page:
+
+    ```bash .env
+    OAUTH_PROVIDER_NAME=Authentik
+    ```
+
+    This produces a "Sign in with Authentik" button on the login page.
+  </Step>
+
+  <Step title="Restart Karakeep">
+    Restart the `web` container for the OAuth variables to take effect. Verify by visiting your Karakeep sign-in page — you should see the OAuth sign-in button.
+  </Step>
+</Steps>
+
+### All OAuth variables
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `OAUTH_WELLKNOWN_URL` | No | — | OIDC discovery URL from your provider. This is typically `<issuer>/.well-known/openid-configuration`. |
+| `OAUTH_CLIENT_ID` | No | — | Client ID from your OAuth provider. |
+| `OAUTH_CLIENT_SECRET` | No | — | Client secret from your OAuth provider. |
+| `OAUTH_SCOPE` | No | `openid email profile` | Space-delimited list of OAuth scopes to request. The `openid` and `email` scopes are required for account matching. |
+| `OAUTH_PROVIDER_NAME` | No | `Custom Provider` | Name displayed on the sign-in page as "Sign in with \<name\>". |
+| `OAUTH_TIMEOUT` | No | `3500` | Milliseconds to wait for the provider to respond. Increase if you see `outgoing request timed out` errors. |
+
+## OAuth-only setups
+
+To require all users to authenticate through your identity provider and remove the local login form entirely:
+
+```bash .env
+DISABLE_PASSWORD_AUTH=true
+```
+
+To skip the Karakeep login page and redirect users directly to your provider:
+
+```bash .env
+DISABLE_PASSWORD_AUTH=true
+OAUTH_AUTO_REDIRECT=true
+```
+
+<Note>
+  `OAUTH_AUTO_REDIRECT` only takes effect when `DISABLE_PASSWORD_AUTH` is also `true`. If password auth is still enabled, the login page is always shown.
+</Note>
+
+## Account linking
+
+By default, an OAuth login does not automatically link to an existing local account with the same email address. Users who registered locally must sign in with their password and connect their OAuth account through settings.
+
+If you want automatic linking, enable it explicitly:
+
+```bash .env
+OAUTH_ALLOW_DANGEROUS_EMAIL_ACCOUNT_LINKING=true
+```
+
+<Warning>
+  Only enable `OAUTH_ALLOW_DANGEROUS_EMAIL_ACCOUNT_LINKING` if you fully trust your OAuth provider to verify email addresses. A provider that allows unverified email claims could be used to take over existing Karakeep accounts. See the [next-auth.js documentation](https://next-auth.js.org/configuration/providers/oauth#allowdangerousemailaccountlinking-option) for details.
+</Warning>
+
+## Email verification
+
+To require new users to verify their email address before accessing their account:
+
+```bash .env
+EMAIL_VERIFICATION_REQUIRED=true
+```
+
+SMTP must be configured for email verification to work. Karakeep will fail to start if `EMAIL_VERIFICATION_REQUIRED=true` and no SMTP host is set.
+
+```bash .env
+EMAIL_VERIFICATION_REQUIRED=true
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=karakeep@example.com
+SMTP_PASSWORD=your-smtp-password
+SMTP_FROM=karakeep@example.com
+```
+
+See the [SMTP section of the environment variable reference](/configuration/environment-variables#smtp) for all available SMTP options.

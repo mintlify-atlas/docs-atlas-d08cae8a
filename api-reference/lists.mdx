@@ -1,0 +1,291 @@
+---
+title: "Lists API — create manual and smart bookmark lists"
+description: "Create and manage bookmark lists. Lists can be manual (curated) or smart (query-driven). Add or remove bookmarks from manual lists."
+---
+
+Lists let you group bookmarks into named collections. A **manual** list contains bookmarks you add explicitly. A **smart** list automatically populates based on a search query — you cannot add or remove bookmarks from it directly. All list endpoints require a Bearer token in the `Authorization` header.
+
+---
+
+## GET /lists
+
+Retrieve all bookmark lists for the authenticated user, including both manual and smart lists.
+
+**Response — 200**
+
+<ResponseField name="lists" type="array">
+  Array of [List objects](#list-object).
+</ResponseField>
+
+```bash
+curl https://try.karakeep.app/api/v1/lists \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## POST /lists
+
+Create a new bookmark list.
+
+<ParamField body="name" type="string" required>
+  Display name for the list. Between 1 and 100 characters.
+</ParamField>
+
+<ParamField body="icon" type="string" required>
+  Icon identifier for the list (e.g. an emoji or icon name).
+</ParamField>
+
+<ParamField body="type" type="string" default="manual">
+  List type. One of `manual` or `smart`.
+</ParamField>
+
+<ParamField body="query" type="string">
+  Required when `type` is `smart`. The search query that populates the list automatically. Must not be set for `manual` lists.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Optional description. Maximum 500 characters.
+</ParamField>
+
+<ParamField body="parentId" type="string | null">
+  ID of a parent list to nest this list under, or `null` for a top-level list.
+</ParamField>
+
+**Response — 201**
+
+Returns the created [List object](#list-object).
+
+```bash
+# Create a manual list
+curl -X POST https://try.karakeep.app/api/v1/lists \
+  -H "Authorization: Bearer <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Reading queue", "icon": "📚", "type": "manual"}'
+
+# Create a smart list
+curl -X POST https://try.karakeep.app/api/v1/lists \
+  -H "Authorization: Bearer <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Unread articles", "icon": "📰", "type": "smart", "query": "is:unread type:link"}'
+```
+
+---
+
+## GET /lists/{listId}
+
+Retrieve a single list by its ID.
+
+<ParamField path="listId" type="string" required>
+  The unique identifier of the list.
+</ParamField>
+
+**Response — 200**
+
+Returns the [List object](#list-object).
+
+```bash
+curl https://try.karakeep.app/api/v1/lists/ieidlxygmwj87oxz5hxttoc8 \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## PATCH /lists/{listId}
+
+Partially update a list. Only the fields you provide are changed.
+
+<ParamField path="listId" type="string" required>
+  The unique identifier of the list.
+</ParamField>
+
+<ParamField body="name" type="string">
+  Updated display name. Between 1 and 100 characters.
+</ParamField>
+
+<ParamField body="description" type="string | null">
+  Updated description. Maximum 500 characters. Pass `null` to clear.
+</ParamField>
+
+<ParamField body="icon" type="string">
+  Updated icon identifier.
+</ParamField>
+
+<ParamField body="parentId" type="string | null">
+  Updated parent list ID for nesting, or `null` to make top-level.
+</ParamField>
+
+<ParamField body="query" type="string">
+  Updated search query (smart lists only). Minimum 1 character.
+</ParamField>
+
+<ParamField body="public" type="boolean">
+  Whether the list is publicly accessible.
+</ParamField>
+
+**Response — 200**
+
+Returns the updated [List object](#list-object).
+
+```bash
+curl -X PATCH https://try.karakeep.app/api/v1/lists/ieidlxygmwj87oxz5hxttoc8 \
+  -H "Authorization: Bearer <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Finished reading", "public": true}'
+```
+
+---
+
+## DELETE /lists/{listId}
+
+Delete a list. This removes the list only — bookmarks that were in it are not deleted.
+
+<ParamField path="listId" type="string" required>
+  The unique identifier of the list.
+</ParamField>
+
+**Response — 204**
+
+No content. The list was deleted.
+
+```bash
+curl -X DELETE https://try.karakeep.app/api/v1/lists/ieidlxygmwj87oxz5hxttoc8 \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## GET /lists/{listId}/bookmarks
+
+Retrieve a paginated list of bookmarks within the specified list. For smart lists, the bookmarks are computed from the list's query on each request.
+
+<ParamField path="listId" type="string" required>
+  The unique identifier of the list.
+</ParamField>
+
+<ParamField query="sortOrder" type="string" default="desc">
+  Sort order by creation date. One of `asc` or `desc`.
+</ParamField>
+
+<ParamField query="limit" type="number">
+  Maximum number of bookmarks to return per page.
+</ParamField>
+
+<ParamField query="cursor" type="string">
+  Cursor from a previous response to fetch the next page.
+</ParamField>
+
+<ParamField query="includeContent" type="boolean" default="false">
+  Include full bookmark content in the response.
+</ParamField>
+
+**Response — 200**
+
+<ResponseField name="bookmarks" type="array">
+  Array of bookmark objects in this list.
+</ResponseField>
+
+<ResponseField name="nextCursor" type="string | null">
+  Cursor for the next page, or `null` if there are no more results.
+</ResponseField>
+
+```bash
+curl "https://try.karakeep.app/api/v1/lists/ieidlxygmwj87oxz5hxttoc8/bookmarks?limit=20" \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## PUT /lists/{listId}/bookmarks/{bookmarkId}
+
+Add a bookmark to a manual list. This operation is idempotent — adding a bookmark that is already in the list has no effect.
+
+<Note>
+  Smart lists are populated automatically. You cannot add bookmarks to a smart list with this endpoint.
+</Note>
+
+<ParamField path="listId" type="string" required>
+  The unique identifier of the list.
+</ParamField>
+
+<ParamField path="bookmarkId" type="string" required>
+  The unique identifier of the bookmark to add.
+</ParamField>
+
+**Response — 204**
+
+No content. The bookmark was added to the list.
+
+```bash
+curl -X PUT \
+  "https://try.karakeep.app/api/v1/lists/ieidlxygmwj87oxz5hxttoc8/bookmarks/abc123def456" \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## DELETE /lists/{listId}/bookmarks/{bookmarkId}
+
+Remove a bookmark from a manual list. The bookmark itself is not deleted.
+
+<ParamField path="listId" type="string" required>
+  The unique identifier of the list.
+</ParamField>
+
+<ParamField path="bookmarkId" type="string" required>
+  The unique identifier of the bookmark to remove.
+</ParamField>
+
+**Response — 204**
+
+No content. The bookmark was removed from the list.
+
+```bash
+curl -X DELETE \
+  "https://try.karakeep.app/api/v1/lists/ieidlxygmwj87oxz5hxttoc8/bookmarks/abc123def456" \
+  -H "Authorization: Bearer <your-api-key>"
+```
+
+---
+
+## List object
+
+<ResponseField name="id" type="string">
+  Unique list identifier.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Display name of the list.
+</ResponseField>
+
+<ResponseField name="description" type="string | null">
+  Optional description.
+</ResponseField>
+
+<ResponseField name="icon" type="string">
+  Icon identifier for the list.
+</ResponseField>
+
+<ResponseField name="parentId" type="string | null">
+  ID of the parent list if nested, otherwise `null`.
+</ResponseField>
+
+<ResponseField name="type" type="string">
+  List type — `manual` or `smart`.
+</ResponseField>
+
+<ResponseField name="query" type="string | null">
+  Search query for smart lists, or `null` for manual lists.
+</ResponseField>
+
+<ResponseField name="public" type="boolean">
+  Whether the list is publicly accessible.
+</ResponseField>
+
+<ResponseField name="hasCollaborators" type="boolean">
+  Whether any collaborators have been added to this list.
+</ResponseField>
+
+<ResponseField name="userRole" type="string">
+  Current user's role on this list. One of `owner`, `editor`, `viewer`, or `public`.
+</ResponseField>

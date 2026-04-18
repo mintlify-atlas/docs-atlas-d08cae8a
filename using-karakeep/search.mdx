@@ -1,0 +1,110 @@
+---
+title: "Search your bookmarks with the Karakeep query language"
+description: "Use Karakeep's structured query language to filter bookmarks by type, tag, list, date, source, and more — with full-text search powered by Meilisearch."
+---
+
+Karakeep includes a structured query language that goes well beyond keyword matching. You can combine qualifiers, boolean operators, and free text to build precise filters across your entire library — and save the most useful queries as smart lists for instant re-use.
+
+## Text search
+
+Any text you type that is not part of a recognized qualifier is treated as a full-text search across bookmark titles, content, notes, and highlights. Full-text search is powered by [Meilisearch](https://www.meilisearch.com/) when configured, which enables typo-tolerance and relevance ranking over large libraries.
+
+```plaintext
+machine learning
+
+machine learning is:fav
+```
+
+The second example combines free text with a qualifier: it returns only favorited bookmarks that also match "machine learning" in their content.
+
+## Qualifier reference
+
+Use qualifiers to filter bookmarks by specific attributes. Multiple qualifiers separated by spaces are combined with an implicit AND.
+
+| Qualifier | Description | Example |
+|---|---|---|
+| `is:fav` | Favorited bookmarks | `is:fav` |
+| `is:archived` | Archived bookmarks | `-is:archived` |
+| `is:tagged` | Bookmarks with one or more tags | `is:tagged` |
+| `is:inlist` | Bookmarks that are in one or more lists | `is:inlist` |
+| `is:link` | Bookmarks of type link | `is:link` |
+| `is:text` | Bookmarks of type text (notes) | `is:text` |
+| `is:media` | Bookmarks of type media (images/PDFs) | `is:media` |
+| `is:broken` | Bookmarks with failed crawls or non-2xx status | `is:broken` |
+| `url:<value>` | Bookmarks whose URL contains the value | `url:youtube.com` |
+| `title:<value>` | Bookmarks whose title contains the value | `title:React` |
+| `title:"<value>"` | Title match with spaces | `title:"my title"` |
+| `#<tag>` | Bookmarks with a specific tag | `#important` |
+| `tag:<tag>` | Alias for `#<tag>` | `tag:important` |
+| `#"<tag>"` | Tag match with spaces | `#"work in progress"` |
+| `list:<name>` | Bookmarks in a specific list | `list:reading` |
+| `list:"<name>"` | List match with spaces | `list:"to review"` |
+| `after:<date>` | Bookmarks created on or after date (YYYY-MM-DD) | `after:2024-01-01` |
+| `before:<date>` | Bookmarks created on or before date (YYYY-MM-DD) | `before:2024-12-31` |
+| `feed:<name>` | Bookmarks imported from a specific RSS feed | `feed:Hackernews` |
+| `source:<value>` | Bookmarks from a specific source | `source:extension` |
+| `age:<range>` | Bookmarks by relative age (see below) | `age:<1w` |
+
+### Source values
+
+Valid values for `source:` are: `api`, `web`, `cli`, `mobile`, `extension`, `singlefile`, `rss`, `import`.
+
+### Age ranges
+
+The `age:` qualifier accepts a comparison operator and a time unit:
+
+- `<` means "younger than" (maximum age)
+- `>` means "older than" (minimum age)
+- Units: `d` (days), `w` (weeks), `m` (months), `y` (years)
+
+```plaintext
+age:<1d     # saved in the last 24 hours
+age:>2w     # saved more than 2 weeks ago
+age:<6m     # saved within the last 6 months
+age:>3y     # saved more than 3 years ago
+```
+
+## Boolean logic
+
+By default, multiple qualifiers are combined with AND. You can override this with explicit boolean operators, negation prefixes, and parentheses for grouping.
+
+| Syntax | Meaning |
+|---|---|
+| `qualifier1 qualifier2` | Implicit AND — both must match |
+| `qualifier1 and qualifier2` | Explicit AND |
+| `qualifier1 or qualifier2` | Either must match |
+| `-qualifier` | Negate — qualifier must not match |
+| `!qualifier` | Alias for `-` negation |
+| `(qualifier1 or qualifier2)` | Group conditions (groups cannot be negated) |
+
+## Example queries
+
+```plaintext
+# Favorited bookmarks from 2023 tagged "important"
+is:fav after:2023-01-01 before:2023-12-31 #important
+
+# Archived bookmarks in the "reading" list or tagged "work"
+is:archived and (list:reading or #work)
+
+# Links that are not tagged and not in any list
+-is:tagged -is:inlist is:link
+
+# Bookmarks with "React" in the title that are not archived
+title:React -is:archived
+
+# Bookmarks saved via the browser extension in the last week
+source:extension age:<1w
+
+# Everything from a specific RSS feed that hasn't been archived
+feed:Hackernews -is:archived
+
+# Find bookmarks that are either not tagged or not in any list
+-is:tagged or -is:inlist
+
+# Favorited links that are not archived, using ! negation alias
+!is:archived is:fav is:link
+```
+
+## Saving queries as smart lists
+
+Any query you write in the search bar can be saved as a smart list that updates automatically. From the search results, click **Save as smart list** and give it a name. See [Organize bookmarks with lists and tags](/using-karakeep/lists-and-tags) for details.

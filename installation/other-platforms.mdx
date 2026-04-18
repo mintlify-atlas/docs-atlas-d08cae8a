@@ -1,0 +1,232 @@
+---
+title: "Install Karakeep on Unraid, Linux, TrueNAS, and more"
+description: "Install Karakeep on Unraid, Arch Linux, Debian, Ubuntu, TrueNAS, or PikaPods, or use the fully managed Karakeep Cloud hosting option."
+---
+
+Karakeep can be installed on a variety of platforms beyond a standard Docker or Kubernetes environment. This page covers Unraid, Arch Linux, Debian/Ubuntu, TrueNAS, PikaPods managed hosting, and Karakeep Cloud. Choose the section that matches your setup.
+
+<AccordionGroup>
+  <Accordion title="Unraid">
+    There are two ways to run Karakeep on Unraid: using the Docker Compose Manager plugin (recommended), or through the Community Apps store.
+
+    ### Docker Compose Manager (recommended)
+
+    Install the [Docker Compose Manager plugin](https://forums.unraid.net/topic/114415-plugin-docker-compose-manager/) from the Unraid community forums. Once installed, create a new stack using the official compose file:
+
+    ```
+    https://raw.githubusercontent.com/karakeep-app/karakeep/main/docker/docker-compose.yml
+    ```
+
+    After creating the stack, add the required environment variables. See the [Docker installation guide](/installation/docker#configure-environment-variables) for the minimum required variables (`NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `MEILI_MASTER_KEY`, `KARAKEEP_VERSION`).
+
+    ### Community Apps
+
+    <Note>
+      The Community Apps template is maintained by the community, not the Karakeep core team.
+    </Note>
+
+    Karakeep is a multi-container service. Because Unraid does not natively support multi-container deployments, you need to install each component as a separate app and wire them together manually. Install the following three apps:
+
+    - **Karakeep** — the main web app ([support thread](https://forums.unraid.net/topic/165108-support-collectathon-karakeep/))
+    - **Browserless** — the headless Chrome service used for page crawling ([support thread](https://forums.unraid.net/topic/130163-support-template-masterwishxbrowserless/))
+    - **MeiliSearch** — the search engine ([support thread](https://forums.unraid.net/topic/164847-support-collectathon-meilisearch/))
+
+    <Note>
+      Karakeep's official compose file uses a different Chrome image than the Browserless app available on Unraid. Browserless is the only headless Chrome option available through Community Apps, so you will need to use it and configure the `BROWSER_WEB_URL` variable accordingly.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Arch Linux">
+    <Note>
+      The [Karakeep AUR package](https://aur.archlinux.org/packages/karakeep) is maintained by the community, not the Karakeep core team.
+    </Note>
+
+    **1. Install Karakeep**
+
+    ```shell
+    paru -S karakeep
+    ```
+
+    **2. Install optional dependencies**
+
+    ```shell
+    # CLI tool
+    paru -S karakeep-cli
+
+    # Ollama — for local AI tagging
+    sudo pacman -S ollama
+
+    # yt-dlp — for video archiving
+    sudo pacman -S yt-dlp
+    ```
+
+    You can use OpenAI instead of Ollama. If you use Ollama, download a model from [ollama.com/library](https://ollama.com/library) before starting Karakeep.
+
+    **3. Configure environment variables**
+
+    Edit `/etc/karakeep/karakeep.env` to set your configuration. Variables not present in that file need to be added manually. See the [environment variables reference](/configuration/environment-variables) for available options.
+
+    **4. Start the service**
+
+    ```shell
+    sudo systemctl enable --now karakeep.target
+    ```
+
+    Then visit `http://localhost:3000` to create your account.
+
+    ### Services and ports
+
+    `karakeep.target` manages three services:
+
+    | Service | Port | Description |
+    | --- | --- | --- |
+    | `karakeep-web.service` | 3000 | Karakeep web UI |
+    | `karakeep-workers.service` | — | Background workers |
+    | `karakeep-browser.service` | 9222 | Headless browser for crawling |
+
+    Starting `karakeep.target` also starts `meilisearch.service` automatically.
+
+    ### Migrating from Hoarder
+
+    If you previously ran the Hoarder AUR package and want to preserve your data:
+
+    ```shell
+    # 1. Stop and disable old services
+    sudo systemctl stop hoarder-web.service hoarder-worker.service hoarder-browser.service
+    sudo systemctl disable --now hoarder.target
+
+    # 2. Uninstall Hoarder
+    paru -R hoarder
+
+    # 3. Rename the data directory
+    sudo mv /var/lib/hoarder /var/lib/karakeep
+
+    # 4. Install Karakeep
+    paru -S karakeep
+
+    # 5. Fix ownership
+    sudo chown -R karakeep:karakeep /var/lib/karakeep
+
+    # 6. Copy your existing env file
+    sudo cp -f /etc/hoarder/hoarder.env /etc/karakeep/karakeep.env
+
+    # 7. Start Karakeep
+    sudo systemctl enable --now karakeep.target
+    ```
+  </Accordion>
+
+  <Accordion title="Debian 12 / Ubuntu 24.04">
+    <Warning>
+      This script is a stripped-down version of the [Proxmox Community Scripts](https://github.com/community-scripts/ProxmoxVE). It has been adapted for bare-metal Debian 12 or Ubuntu 24.04 only. Any other use is unsupported and at your own risk.
+    </Warning>
+
+    The installer script downloads and configures all dependencies (excluding Ollama), installs Karakeep and Meilisearch, and creates systemd service files so Karakeep starts on boot. Both Karakeep and Meilisearch run under low-privilege user accounts for security. The same script can also perform updates.
+
+    **Requirements**
+
+    - Debian 12 (Bookworm) or Ubuntu 24.04 (Noble Numbat)
+    - `root` or `sudo` access
+
+    **1. Download the script**
+
+    ```bash
+    wget https://raw.githubusercontent.com/karakeep-app/karakeep/main/karakeep-linux.sh
+    ```
+
+    **2. Run the installer**
+
+    ```shell
+    bash karakeep-linux.sh install
+    ```
+
+    **3. Sign in**
+
+    Visit `http://localhost:3000` to create your account.
+
+    ### Updating
+
+    Run the same script with the `update` subcommand:
+
+    ```shell
+    bash karakeep-linux.sh update
+    ```
+
+    ### File locations
+
+    | Path | Description |
+    | --- | --- |
+    | `/etc/karakeep/karakeep.env` | Karakeep environment variables. Restart `karakeep-workers` and `karakeep-web` after editing. |
+    | `/var/lib/karakeep` | Karakeep database directory. Deleting this directory will erase all data. |
+    | `/etc/meilisearch.toml` | Meilisearch configuration (database path, analytics disabled, master key). |
+    | `/var/lib/meilisearch` | Meilisearch database directory. |
+
+    To apply changes to the env file:
+
+    ```shell
+    sudo systemctl restart karakeep-workers karakeep-web
+    ```
+
+    ### Services and ports
+
+    `karakeep.target` manages four services:
+
+    | Service | Port | Description |
+    | --- | --- | --- |
+    | `meilisearch.service` | 7700 | Full-text search engine |
+    | `karakeep-web.service` | 3000 | Karakeep web UI |
+    | `karakeep-workers.service` | — | Background workers |
+    | `karakeep-browser.service` | 9222 | Headless browser for crawling |
+  </Accordion>
+
+  <Accordion title="TrueNAS">
+    Karakeep is available directly from the TrueNAS app catalog. You can find it at [apps.truenas.com/catalog/karakeep](https://apps.truenas.com/catalog/karakeep/).
+
+    Install it from the **Apps** section in the TrueNAS web UI. No manual compose file or manifest setup is required.
+  </Accordion>
+
+  <Accordion title="PikaPods">
+    <Note>
+      PikaPods shares a portion of its hosting revenue from Karakeep with the project maintainer.
+    </Note>
+
+    [PikaPods](https://www.pikapods.com/) offers managed paid hosting for many open-source apps, including Karakeep. Server administration, updates, migrations, and backups are handled for you. As of November 2024, running Karakeep on PikaPods costs approximately $3 per month.
+
+    **Requirements**
+
+    A PikaPods account. You can [register for free](https://www.pikapods.com/register) and receive a $5 welcome credit.
+
+    **1. Choose the Karakeep app**
+
+    Go to the [Karakeep pod page](https://www.pikapods.com/pods?run=karakeep) or find Karakeep in their [app list](https://www.pikapods.com/apps). This opens the pod creation dialog.
+
+    **2. Configure settings**
+
+    - **Basics**: Give the pod a name and select a region near you.
+    - **Env Vars**: Optionally set an OpenAI API key or disable public sign-ups. All fields are optional.
+    - **Resources**: The default resource allocation is sufficient for most collections.
+
+    **3. Start the pod**
+
+    Click **Add pod**. After about a minute the app will be fully started. Visit the pod's URL, click **Sign Up** to create your account, then optionally disable further sign-ups by setting `DISABLE_SIGNUPS=true` in the pod's env vars.
+  </Accordion>
+
+  <Accordion title="Karakeep Cloud">
+    <Tip>
+      If you want to use Karakeep without managing your own servers, the hosted cloud option is the fastest way to start.
+    </Tip>
+
+    [Karakeep Cloud](https://cloud.karakeep.app) is the fully managed version operated by the core team. Hosting, updates, monitoring, and backups are all handled for you.
+
+    **1.** Visit [cloud.karakeep.app](https://cloud.karakeep.app) and create an account.
+
+    **2.** Follow the onboarding flow to set up your workspace.
+
+    **3.** Install the browser extension or mobile apps and start saving content immediately.
+  </Accordion>
+</AccordionGroup>
+
+## Related
+
+- [Docker Compose installation](/installation/docker) — the primary recommended installation method
+- [Kubernetes installation](/installation/kubernetes)
+- [Environment variables reference](/configuration/environment-variables)
